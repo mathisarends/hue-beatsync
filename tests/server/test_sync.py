@@ -57,7 +57,7 @@ async def test_start_forwards_resolved_settings_and_stop_cleans_up(
             floor=0.2,
             max_frequency=12_000,
         ),
-        visual=ResolvedVisual(mode="sweep", rate=30),
+        visual=ResolvedVisual(mode="sweep", rate=30, brightness=30, intensity=80),
     )
     manager = BeatSyncManager()
 
@@ -72,6 +72,8 @@ async def test_start_forwards_resolved_settings_and_stop_cleans_up(
         "device": 3,
         "mode": "sweep",
         "rate": 30,
+        "brightness": 30,
+        "intensity": 80,
         "sensitivity": 1.5,
         "gamma": 0.9,
         "floor": 0.2,

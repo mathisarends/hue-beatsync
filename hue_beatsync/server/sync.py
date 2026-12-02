@@ -50,6 +50,8 @@ class BeatSyncManager(SyncManager):
             device=settings.audio.device,
             mode=settings.visual.mode,
             rate=settings.visual.rate,
+            brightness=settings.visual.brightness,
+            intensity=settings.visual.intensity,
             sensitivity=settings.analysis.sensitivity,
             gamma=settings.analysis.gamma,
             floor=settings.analysis.floor,

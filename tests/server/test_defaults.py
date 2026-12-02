@@ -19,6 +19,7 @@ def test_missing_file_resolves_to_builtin_defaults(tmp_path) -> None:
     assert resolved.audio.gain == 1.0
     assert resolved.analysis.sensitivity == 1.2
     assert resolved.visual.mode == "pulse"
+    assert resolved.visual.brightness == resolved.visual.intensity == 100
 
 
 def test_request_values_override_configured_defaults_by_group(tmp_path) -> None:
@@ -29,7 +30,7 @@ def test_request_values_override_configured_defaults_by_group(tmp_path) -> None:
                 "area": "Living Room",
                 "audio": {"device": 3, "gain": 1.4},
                 "analysis": {"sensitivity": 1.5, "gamma": 0.9},
-                "visual": {"mode": "pulse", "rate": 50},
+                "visual": {"mode": "pulse", "rate": 50, "brightness": 30},
             }
         )
     )
@@ -39,7 +40,7 @@ def test_request_values_override_configured_defaults_by_group(tmp_path) -> None:
         SyncSettings(
             audio=AudioSettings(gain=2.0),
             analysis=AnalysisSettings(gamma=1.1),
-            visual=VisualSettings(rate=30),
+            visual=VisualSettings(rate=30, intensity=0),
         )
     )
 
@@ -50,6 +51,8 @@ def test_request_values_override_configured_defaults_by_group(tmp_path) -> None:
     assert resolved.analysis.gamma == 1.1
     assert resolved.visual.mode == "pulse"
     assert resolved.visual.rate == 30
+    assert resolved.visual.brightness == 30
+    assert resolved.visual.intensity == 0
 
 
 def test_update_preserves_unspecified_values_and_persists_result(tmp_path) -> None:

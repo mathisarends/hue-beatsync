@@ -11,3 +11,5 @@ analysis:
 visual:
   mode: pulse
   rate: 50
+  brightness: 100
+  intensity: 100
