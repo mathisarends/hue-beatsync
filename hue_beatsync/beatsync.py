@@ -35,6 +35,8 @@ class BeatSync:
         device: int | str | AudioDevice | None = None,
         mode: str = _DEFAULT_MODE,
         rate: int = _DEFAULT_RATE,
+        brightness: float = 100.0,
+        intensity: float = 100.0,
         sensitivity: float = _DEFAULT_SENSITIVITY,
         gamma: float = _DEFAULT_GAMMA,
         floor: float = _DEFAULT_FLOOR,
@@ -51,6 +53,8 @@ class BeatSync:
         )
         self.mode = mode
         self.rate = rate
+        self.brightness = brightness
+        self.intensity = intensity
         self.analyzer = SpectralAnalyzer(
             self.device.samplerate,
             sensitivity=sensitivity,
@@ -88,6 +92,8 @@ class BeatSync:
                 self.mode,
                 channel_positions(self.stream.channels),
                 self.analyzer,
+                brightness=self.brightness,
+                intensity=self.intensity,
                 gamma=self.gamma,
                 floor=self.floor,
                 lead=self.lead,

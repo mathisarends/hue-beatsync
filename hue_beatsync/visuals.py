@@ -53,6 +53,9 @@ class Visual:
         gamma: float = _DEFAULT_GAMMA,
         floor: float = _DEFAULT_FLOOR,
         lead: float = _DEFAULT_LEAD,
+        *,
+        brightness: float = 100.0,
+        intensity: float = 100.0,
     ) -> None:
         if not positions:
             raise ValueError("at least one channel position is required")
@@ -60,6 +63,12 @@ class Visual:
             raise ValueError("gamma must be positive")
         if not 0.0 <= floor < 1.0:
             raise ValueError("floor must be at least 0 and below 1")
+        if not 0.0 <= brightness <= 100.0:
+            raise ValueError("brightness must be between 0 and 100")
+        if not 0.0 <= intensity <= 100.0:
+            raise ValueError("intensity must be between 0 and 100")
+        self._brightness_limit = brightness / 100.0
+        self._intensity = intensity / 100.0
         self._positions = dict(positions)
         self._analyzer = analyzer
         self._gamma = gamma
@@ -94,7 +103,8 @@ class Visual:
         """
         shaped = min(max(level, 0.0), 1.0) ** self._gamma
         floor = self._floor * (1.0 - _PUNCH_FLOOR_DIP * punch)
-        return (floor + (1.0 - floor) * shaped) * self._presence.value
+        reactive = (floor + (1.0 - floor) * shaped) * self._presence.value
+        return self._brightness_limit * _mix(reactive, 1.0, 1.0 - self._intensity)
 
 
 class Spectrum(Visual):
@@ -107,8 +117,19 @@ class Spectrum(Visual):
         gamma: float = _DEFAULT_GAMMA,
         floor: float = _DEFAULT_FLOOR,
         lead: float = _DEFAULT_LEAD,
+        *,
+        brightness: float = 100.0,
+        intensity: float = 100.0,
     ) -> None:
-        super().__init__(positions, analyzer, gamma, floor, lead)
+        super().__init__(
+            positions,
+            analyzer,
+            gamma,
+            floor,
+            lead,
+            brightness=brightness,
+            intensity=intensity,
+        )
         ordered = sorted(self._positions, key=lambda channel: self._positions[channel])
         span = max(len(ordered) - 1, 1)
         self._slots = {
@@ -145,8 +166,19 @@ class Pulse(Visual):
         gamma: float = _DEFAULT_GAMMA,
         floor: float = _DEFAULT_FLOOR,
         lead: float = _DEFAULT_LEAD,
+        *,
+        brightness: float = 100.0,
+        intensity: float = 100.0,
     ) -> None:
-        super().__init__(positions, analyzer, gamma, floor, lead)
+        super().__init__(
+            positions,
+            analyzer,
+            gamma,
+            floor,
+            lead,
+            brightness=brightness,
+            intensity=intensity,
+        )
         self._brightness = Envelope(*_CALM_ENVELOPE)
         self._flash = Envelope(attack=0.0, release=_FLASH_RELEASE)
         self._spacing = _BeatSpacing()
@@ -177,8 +209,8 @@ class Pulse(Visual):
         sustain = _mix(0.95, _PUNCH_SUSTAIN, punch)
         brightness = self._shape(min(level * sustain + flash * _FLASH_GAIN, 1.0), punch)
 
-        hue = self._hue.advance(tick.delta)
-        saturation = 1.0 - 0.25 * features.centroid
+        hue = self._hue.advance(tick.delta * self._intensity)
+        saturation = 1.0 - 0.25 * features.centroid * self._intensity
         for channel, x in self._positions.items():
             frame.set(
                 channel,
@@ -193,10 +225,11 @@ class Pulse(Visual):
         glide lags the beat by most of a second, which only suits material that
         has no hit to land on.
         """
-        if percussiveness >= _HUE_SNAP_PERCUSSIVENESS:
-            self._hue.jump(_GOLDEN_ANGLE)
+        step = _GOLDEN_ANGLE * self._intensity
+        if percussiveness * self._intensity >= _HUE_SNAP_PERCUSSIVENESS:
+            self._hue.jump(step)
         else:
-            self._hue.turn(_GOLDEN_ANGLE)
+            self._hue.turn(step)
 
 
 class Sweep(Visual):
@@ -211,8 +244,19 @@ class Sweep(Visual):
         lead: float = _DEFAULT_LEAD,
         travel: float = 0.7,
         width: float = 0.25,
+        *,
+        brightness: float = 100.0,
+        intensity: float = 100.0,
     ) -> None:
-        super().__init__(positions, analyzer, gamma, floor, lead)
+        super().__init__(
+            positions,
+            analyzer,
+            gamma,
+            floor,
+            lead,
+            brightness=brightness,
+            intensity=intensity,
+        )
         if travel <= 0:
             raise ValueError("travel must be positive")
         if width <= 0:
@@ -233,7 +277,7 @@ class Sweep(Visual):
     ) -> None:
         self._spacing.advance(tick.delta)
         if beat is not None:
-            if self._background.turn(_GOLDEN_ANGLE):
+            if self._background.turn(_GOLDEN_ANGLE * self._intensity):
                 self._hue = self._background.target
             strength = (0.55 + 0.45 * beat) * self._spacing.take()
             self._waves.append(_Wave(self._hue, strength, self._start))
@@ -245,7 +289,9 @@ class Sweep(Visual):
         glow = _mix(0.75, 0.15, features.percussiveness)
         _tune(self._ambient, features.percussiveness)
         ambient = self._ambient.update(features.energy * glow, tick.delta)
-        base_hue = self._background.advance(tick.delta) + 0.5
+        base_hue = self._background.advance(tick.delta * self._intensity)
+        base_hue += 0.5 * self._intensity
+        saturation = 1.0 - 0.2 * features.centroid * self._intensity
 
         for channel, x in self._positions.items():
             hue, level = base_hue, ambient
@@ -255,7 +301,7 @@ class Sweep(Visual):
                     hue, level = wave.hue, contribution
             frame.set(
                 channel,
-                _hsv(hue, 1.0 - 0.2 * features.centroid),
+                _hsv(hue, saturation),
                 brightness_fraction=self._shape(level, _punch(features.percussiveness)),
             )
 
@@ -285,6 +331,8 @@ def create_visual(
     gamma: float = _DEFAULT_GAMMA,
     floor: float = _DEFAULT_FLOOR,
     lead: float = _DEFAULT_LEAD,
+    brightness: float = 100.0,
+    intensity: float = 100.0,
 ) -> Visual:
     """Create a visual by its public mode name."""
     try:
@@ -292,7 +340,15 @@ def create_visual(
     except KeyError as error:
         choices = ", ".join(visual_names())
         raise ValueError(f"unknown visual {name!r}; choose from {choices}") from error
-    return visual_type(positions, analyzer, gamma=gamma, floor=floor, lead=lead)
+    return visual_type(
+        positions,
+        analyzer,
+        gamma=gamma,
+        floor=floor,
+        lead=lead,
+        brightness=brightness,
+        intensity=intensity,
+    )
 
 
 @dataclass(slots=True)

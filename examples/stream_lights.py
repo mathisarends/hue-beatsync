@@ -25,6 +25,8 @@ async def main() -> None:
         device=args.device,
         mode=args.mode,
         rate=args.rate,
+        brightness=args.brightness,
+        intensity=args.intensity,
         sensitivity=args.sensitivity,
         gamma=args.gamma,
         floor=args.floor,
@@ -51,6 +53,20 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--device", help="input device index or part of its name")
     parser.add_argument("--seconds", type=float, help="stop after this long")
     parser.add_argument(
+        "--brightness",
+        type=_percentage,
+        default=100.0,
+        metavar="PERCENT",
+        help="maximum light output, from 0 (dark) to 100 (default)",
+    )
+    parser.add_argument(
+        "--intensity",
+        type=_percentage,
+        default=100.0,
+        metavar="PERCENT",
+        help="how strongly the lights react, from 0 (steady) to 100 (default)",
+    )
+    parser.add_argument(
         "--sensitivity",
         type=float,
         default=_DEFAULT_SENSITIVITY,
@@ -66,7 +82,7 @@ def _parse_args() -> argparse.Namespace:
         "--floor",
         type=float,
         default=_DEFAULT_FLOOR,
-        help="brightness the lamps never fall below while audio is playing",
+        help="minimum ambient level before intensity and brightness are applied",
     )
     parser.add_argument(
         "--lead",
@@ -96,6 +112,18 @@ def _parse_args() -> argparse.Namespace:
         "--list", action="store_true", help="show the input devices and exit"
     )
     return parser.parse_args()
+
+
+def _percentage(value: str) -> float:
+    try:
+        percent = float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(
+            "must be a number between 0 and 100"
+        ) from error
+    if not 0.0 <= percent <= 100.0:
+        raise argparse.ArgumentTypeError("must be between 0 and 100")
+    return percent
 
 
 if __name__ == "__main__":
