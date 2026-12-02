@@ -1,6 +1,8 @@
 from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 import pytest
+from hueify.entertainment import Frame
 
 from hue_beatsync import beatsync
 from hue_beatsync.audio.sounddevice import AudioDevice
@@ -83,7 +85,9 @@ async def test_context_connects_capture_analysis_visual_and_stream(
     entertainment = Entertainment(area)
     hue = Hue(entertainment)
     monkeypatch.setattr(beatsync, "Hueify", lambda: hue)
-    sync = BeatSync("Music", device=device, mode="spectrum", rate=40)
+    sync = BeatSync(
+        "Music", device=device, mode="spectrum", rate=40, brightness=35, intensity=0
+    )
     capture = Capture()
     sync.capture = capture
 
@@ -92,6 +96,9 @@ async def test_context_connects_capture_analysis_visual_and_stream(
         assert capture.started is True
         assert entertainment.stream_instance.open is True
         await sync.run()
+        frame = create_autospec(Frame, instance=True)
+        sync.visual.render(frame, SimpleNamespace(delta=0.02))
+        assert frame.set.call_args.kwargs["brightness_fraction"] == pytest.approx(0.35)
 
     assert sync.stream is entertainment.stream_instance
     assert sync.visual is entertainment.stream_instance.visual

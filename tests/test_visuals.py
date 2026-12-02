@@ -85,6 +85,56 @@ def test_visual_renders_each_channel(name, analyzer):
 
 
 @pytest.mark.parametrize("name", visual_names())
+@pytest.mark.parametrize("brightness", [0.0, 20.0])
+def test_brightness_scales_every_frame_without_changing_colors(
+    name, brightness, analyzer
+):
+    positions = {1: -1.0, 2: 1.0}
+    full = create_visual(name, positions, analyzer, intensity=65)
+    dim = create_visual(name, positions, analyzer, intensity=65, brightness=brightness)
+    snapshot = features()
+
+    reference = run(full, analyzer, snapshot)
+    actual = run(dim, analyzer, snapshot)
+
+    assert colors(actual) == colors(reference)
+    assert brightnesses(actual) == pytest.approx(
+        [level * brightness / 100 for level in brightnesses(reference)]
+    )
+
+
+@pytest.mark.parametrize("name", visual_names())
+def test_intensity_sets_modulation_depth_at_the_selected_brightness(name, analyzer):
+    positions = {1: -1.0, 2: 1.0}
+    cap = 0.8
+    visuals = [
+        create_visual(name, positions, analyzer, brightness=80, intensity=intensity)
+        for intensity in (0, 25, 100)
+    ]
+    quiet = features(beats=0, levels=(0.0,) * 5, energy=0, centroid=0, silent=True)
+    steady, subtle, full = [fake_frame() for _ in visuals]
+    for visual, frame in zip(visuals, (steady, subtle, full), strict=True):
+        for snapshot in (quiet, features()):
+            analyzer._features = snapshot
+            for _ in range(50):
+                visual.render(frame, SimpleNamespace(delta=0.02))
+
+    assert len(set(colors(steady)[::2])) == len(set(colors(steady)[1::2])) == 1
+    assert brightnesses(steady) == pytest.approx([cap] * steady.set.call_count)
+    assert max(brightnesses(full)) - min(brightnesses(full)) > 0.1
+    assert brightnesses(subtle) == pytest.approx(
+        [cap + 0.25 * (level - cap) for level in brightnesses(full)]
+    )
+
+
+@pytest.mark.parametrize("setting", ["brightness", "intensity"])
+@pytest.mark.parametrize("value", [-0.01, 100.01, float("nan")])
+def test_visual_rejects_invalid_percentages(analyzer, setting, value):
+    with pytest.raises(ValueError, match=setting):
+        create_visual("pulse", {1: 0.0}, analyzer, **{setting: value})
+
+
+@pytest.mark.parametrize("name", visual_names())
 def test_quiet_audio_still_reaches_the_visible_range(name, analyzer):
     visual = create_visual(name, {1: 0.0}, analyzer, floor=0.2)
 

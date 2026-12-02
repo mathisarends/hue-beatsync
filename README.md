@@ -25,6 +25,17 @@ uv run python -m examples.stream_lights --list      # find your audio input
 uv run python -m examples.stream_lights --area "Zimmer" --device 20 --mode pulse
 ```
 
+Use `--brightness` and `--intensity` independently in any mode. Both take
+percentages from 0 to 100 and default to 100. For a late-night session with
+the full beat response at 20% brightness, run
+
+```powershell
+uv run python -m examples.stream_lights --area "Zimmer" --device 20 --brightness 20 --intensity 100
+```
+
+For a brighter room with gentler changes, try `--brightness 80 --intensity 25`.
+At zero intensity the lights hold a steady color at the chosen brightness.
+
 `--help` lists every option. The one to tune by eye is `--lead`: raise it if the
 lights trail the kick, lower it if they jump ahead.
 
@@ -63,10 +74,10 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Pass `device`, `mode`, `rate`, `sensitivity`, `gamma`, `floor`, `lead`, or
-`max_frequency` only when their defaults need changing. `BeatSync` creates and
-closes the Hue client, entertainment stream, and audio capture inside its
-context manager. The system-audio backend is an optional extra:
+Pass `device`, `mode`, `rate`, `brightness`, `intensity`, `sensitivity`, `gamma`,
+`floor`, `lead`, or `max_frequency` only when their defaults need changing.
+`BeatSync` creates and closes the Hue client, entertainment stream, and audio
+capture inside its context manager. The system-audio backend is an optional extra:
 
 ```powershell
 pip install "hue-beatsync[sounddevice]"
@@ -90,10 +101,9 @@ Available visual names are returned by `visual_names()`. Construct them through
 
 ## How the lights react
 
-Two settings decide how the room reads. `floor` is the brightness the lamps
-never fall below while ambient material is playing, so a quiet passage stays
-visible instead of reading as off; silence settles into a still dimmer glow.
-`gamma` above 1 restores contrast if the result looks too flat.
+`floor` sets the minimum level for ambient passages before intensity and
+brightness are applied. Silence settles into a dimmer glow. `gamma` above 1
+restores contrast if the result looks too flat.
 
 How hard the lights hit follows how percussive the music is. On a steady beat
 the floor drops, the room goes dark between kicks, each flash lands at full

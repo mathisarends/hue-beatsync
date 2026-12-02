@@ -79,11 +79,16 @@ analysis:
 visual:
   mode: pulse
   rate: 50
+  brightness: 100
+  intensity: 100
 ```
 
 That is exactly the checked-in `beatsync.yml` in the repository root, which
 is where `PUT /defaults` persists your own defaults. `area` and `audio.device`
 have no built-in default and are omitted until you set them.
+
+`visual.brightness` caps the light output and `visual.intensity` sets how
+strongly the lights react to the music. Both are percentages from 0 to 100.
 
 Only the fields you pass are updated, group by group — everything else is left
 as-is:
