@@ -4,9 +4,10 @@ from unittest.mock import create_autospec
 import pytest
 from hueify.entertainment import Frame
 
-from hue_beatsync.analysis import AudioFeatures, SpectralAnalyzer
-from hue_beatsync.visuals import (
+from hue_beatsync import (
+    AudioFeatures,
     Pulse,
+    SpectralAnalyzer,
     Spectrum,
     Sweep,
     channel_positions,

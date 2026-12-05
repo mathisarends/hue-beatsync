@@ -1,10 +1,11 @@
 import math
+from typing import NamedTuple
 
 import numpy as np
 
 _WINDOW = 6.0
 _MIN_HISTORY = 3.0
-_UPDATE_INTERVAL = 0.1
+_UPDATE_INTERVAL_SECONDS = 0.1
 
 _TEMPO_RANGE = (60.0, 180.0)
 _TEMPO_PRIOR = 120.0
@@ -17,6 +18,11 @@ _PHASE_PULL = 0.3
 _PERIOD_PULL = 0.2
 _RELOCK_AFTER = 3
 _CONFIDENCE_SMOOTHING = 0.3
+
+
+class _PhaseEstimate(NamedTuple):
+    offset_hops: float
+    contrast: float
 
 
 class BeatTracker:
@@ -81,7 +87,7 @@ class BeatTracker:
         self._filled = min(self._filled + 1, len(self._envelope))
 
         self._since_update += delta
-        if self._since_update < _UPDATE_INTERVAL:
+        if self._since_update < _UPDATE_INTERVAL_SECONDS:
             return
         self._since_update = 0.0
         if self._filled * self._hop >= _MIN_HISTORY:
@@ -102,9 +108,9 @@ class BeatTracker:
             return
 
         period = self._tempo(rises)
-        offset, contrast = self._phase(rises, period / self._hop)
-        self._follow(period, self._elapsed - offset * self._hop)
-        self._confidence += (contrast - self._confidence) * _CONFIDENCE_SMOOTHING
+        phase = self._phase(rises, period / self._hop)
+        self._follow(period, self._elapsed - phase.offset_hops * self._hop)
+        self._confidence += (phase.contrast - self._confidence) * _CONFIDENCE_SMOOTHING
 
     def _recent(self) -> np.ndarray:
         """The envelope in time order, oldest first."""
@@ -124,7 +130,7 @@ class BeatTracker:
         best = int(lags[np.argmax(correlation[lags] * self._prior[: len(lags)])])
         return (best + _vertex(correlation, best)) * self._hop
 
-    def _phase(self, rises: np.ndarray, frames: float) -> tuple[float, float]:
+    def _phase(self, rises: np.ndarray, frames: float) -> _PhaseEstimate:
         """How many hops back the last beat was, and how clearly it stands out.
 
         Every candidate offset within one period is scored by the onsets that
@@ -142,12 +148,12 @@ class BeatTracker:
         best = int(np.argmax(scores))
         peak = scores[best]
         if peak <= 0.0:
-            return float(best), 0.0
+            return _PhaseEstimate(float(best), 0.0)
         offbeat = scores[round(best + frames / 2) % len(scores)]
         # Noise has a best offset too, just not one that stands out from the
         # rest, so the beat has to beat both its offbeat and the average.
         contrast = min(1.0 - offbeat / peak, 1.0 - scores.mean() / peak)
-        return float(best), float(contrast)
+        return _PhaseEstimate(float(best), float(contrast))
 
     def _follow(self, period: float, beat: float) -> None:
         """Pull the grid toward an estimate, or move it once estimates insist."""

@@ -30,7 +30,9 @@ async def list_areas() -> list[EntertainmentArea]:
     )
 
 
-async def stop_area(wanted: str) -> EntertainmentArea:
+async def stop_area(  # smelt: ignore[VIS009] -- Public bridge recovery API.
+    wanted: str,
+) -> EntertainmentArea:
     if not wanted.strip():
         raise ValueError("area must not be empty")
 
@@ -57,5 +59,5 @@ def _find_area(wanted: str, areas: list[EntertainmentArea]) -> EntertainmentArea
     for area in areas:
         if area.id.casefold() == normalized or area.name.casefold() == normalized:
             return area
-    names = tuple(sorted((area.name for area in areas), key=str.casefold))
-    raise AreaNotFoundError(wanted, names)
+    names = sorted((area.name for area in areas), key=str.casefold)
+    raise AreaNotFoundError(wanted, tuple(names))

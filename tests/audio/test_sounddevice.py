@@ -1,10 +1,37 @@
+import sys
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from hue_beatsync.audio import AudioCapture, sounddevice
-from hue_beatsync.audio.sounddevice import AudioDevice, SoundDeviceCapture
+from hue_beatsync.audio import (
+    AudioCapture,
+    AudioDevice,
+    SoundDeviceCapture,
+    sounddevice,
+)
+
+
+class FakeInputStream:
+    latency = 0.0
+
+    def __init__(self, *, callback, **options):
+        self._callback = callback
+        self.options = options
+
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
+
+    def close(self):
+        pass
+
+    def feed(self, block, *, overflow=False):
+        self._callback(
+            block, len(block), None, SimpleNamespace(input_overflow=overflow)
+        )
 
 
 @pytest.fixture
@@ -15,10 +42,27 @@ def devices():
     ]
 
 
+@pytest.fixture
+def input_streams(monkeypatch):
+    streams = []
+
+    def input_stream(**options):
+        stream = FakeInputStream(**options)
+        streams.append(stream)
+        return stream
+
+    backend = SimpleNamespace(
+        InputStream=input_stream,
+        WasapiSettings=lambda exclusive: SimpleNamespace(exclusive=exclusive),
+    )
+    monkeypatch.setitem(sys.modules, "sounddevice", backend)
+    return streams
+
+
 def test_resolve_device_by_index_name_and_default(monkeypatch, devices):
     backend = SimpleNamespace(default=SimpleNamespace(device=(7, None)))
     monkeypatch.setattr(sounddevice, "input_devices", lambda: devices)
-    monkeypatch.setattr(sounddevice, "_load_sounddevice", lambda: backend)
+    monkeypatch.setitem(sys.modules, "sounddevice", backend)
 
     assert sounddevice.resolve_device().index == 7
     assert sounddevice.resolve_device("2").index == 2
@@ -32,24 +76,29 @@ def test_resolve_device_reports_available_inputs(monkeypatch, devices):
         sounddevice.resolve_device("missing")
 
 
-def test_capture_callback_downmixes_and_records_failure(devices):
+def test_capture_callback_downmixes_and_reports_overflow(devices, input_streams):
     received = []
     capture = SoundDeviceCapture(
         devices[0], lambda block, delta: received.append((block, delta))
     )
     stereo = np.array([[1.0, 0.0], [0.0, 1.0]], dtype=np.float32)
 
-    capture._on_block(stereo, 2, None, SimpleNamespace(input_overflow=True))
+    with capture:
+        input_streams[-1].feed(stereo, overflow=True)
 
     assert received[0][0] == pytest.approx([0.5, 0.5])
     assert received[0][1] == pytest.approx(2 / 48_000)
     assert capture.dropouts == 1
 
-    failing = SoundDeviceCapture(
-        devices[0], lambda *_: (_ for _ in ()).throw(ValueError("bad"))
-    )
-    failing._on_block(stereo, 2, None, SimpleNamespace(input_overflow=False))
-    assert isinstance(failing.failure, ValueError)
+
+def test_capture_reports_listener_failure(devices, input_streams):
+    def fail(*_):
+        raise ValueError("bad")
+
+    with SoundDeviceCapture(devices[0], fail) as capture:
+        input_streams[-1].feed(np.zeros((1, 2), dtype=np.float32))
+
+    assert isinstance(capture.failure, ValueError)
 
 
 def test_capture_rejects_non_positive_block_size(devices):
@@ -71,41 +120,22 @@ def test_exclusive_mode_requires_a_wasapi_device(devices):
     SoundDeviceCapture(wasapi_device, lambda *_: None, exclusive=True)
 
 
-def test_gain_scales_and_clips_the_downmixed_block(devices):
+def test_gain_scales_and_clips_the_downmixed_block(devices, input_streams):
     received = []
     capture = SoundDeviceCapture(
         devices[0], lambda block, delta: received.append(block), gain=4.0
     )
     stereo = np.array([[0.1, 0.1], [0.5, 0.5]], dtype=np.float32)
 
-    capture._on_block(stereo, 2, None, SimpleNamespace(input_overflow=False))
+    with capture:
+        input_streams[-1].feed(stereo)
 
     assert received[0] == pytest.approx([0.4, 1.0])
 
 
-def test_start_requests_wasapi_exclusive_settings(monkeypatch, devices):
-    created = {}
-
-    class FakeStream:
-        latency = 0.0
-
-        def start(self):
-            pass
-
-    def fake_input_stream(**kwargs):
-        created.update(kwargs)
-        return FakeStream()
-
-    backend = SimpleNamespace(
-        InputStream=fake_input_stream,
-        WasapiSettings=lambda exclusive: SimpleNamespace(exclusive=exclusive),
-    )
-    monkeypatch.setattr(sounddevice, "_load_sounddevice", lambda: backend)
-
-    capture = SoundDeviceCapture(devices[0], lambda *_: None, exclusive=True)
-    capture.start()
-
-    assert created["extra_settings"].exclusive is True
+def test_start_requests_wasapi_exclusive_settings(devices, input_streams):
+    with SoundDeviceCapture(devices[0], lambda *_: None, exclusive=True):
+        assert input_streams[-1].options["extra_settings"].exclusive is True
 
 
 def test_sounddevice_capture_implements_capture_contract(devices):

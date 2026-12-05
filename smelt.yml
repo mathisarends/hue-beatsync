@@ -10,7 +10,9 @@ suppressions:
 
 architecture:
   import_graph:
-    cycles: [modules]
+    cycles: [layers, modules]
+  composition_root: [hue_beatsync.server.main, hue_beatsync.server.__main__]
+  wiring: [hue_beatsync.server.dependencies]
   layers:
     signal:
       modules: [hue_beatsync.analysis, hue_beatsync.smoothing, hue_beatsync.tempo]
@@ -32,18 +34,165 @@ architecture:
     interfaces:
       modules: [hue_beatsync.cli, hue_beatsync.server, examples]
       may_depend_on: [adapters, sync]
+  packages:
+    library:
+      match: hue_beatsync
+      min_importers_to_export: 3
+      min_imports_to_bundle: 3
+      test_access: mirrored
+    audio:
+      match: hue_beatsync.audio
+      required: [ports, sounddevice]
+      public: ['.']
+      test_access: mirrored
+    server:
+      match: hue_beatsync.server
+      required: [main, routes, schemas]
+      public: [main, schemas]
+      test_access: mirrored
 
 style:
+  imports: {style: relative, max_relative_level: 1}
+  reexports: all
+  ordering: {constants_exempt: true}
   module_docstrings: forbid
+  future_annotations: when-needed
+  private_modules: forbid
+  dataclass_options: [slots]
+  str_enum_values: explicit
+  type_dispatch: {style: match, min_branches: 3}
+  forbidden_names: [utils, helpers, common, misc, manager, managers]
+  file_naming: {compose_basename: compose}
+
+tests:
+  layout: mirror
+  mirror: '{path}/test_{module}.py'
+  # Exercises the package facade across several implementation modules.
+  mirror_exclude: [tests/test_public_api.py]
+  forbidden_mock_paths:
+    - '**/tests/test_analysis.py'
+    - '**/tests/test_smoothing.py'
+    - '**/tests/test_tempo.py'
 
 rules:
   architecture/layer-boundary: error
   architecture/forbidden-third-party-import: error
   architecture/import-cycle: error
   architecture/shared-imports-feature: error
+  architecture/composition-root-leak: error
+  architecture/non-public-module-import: error
+  architecture/missing-facade-export: on
+  architecture/unclassified-module: error
   architecture/uncovered-source: error
+  architecture/missing-required-module: error
+
+  imports/excess-package-imports: error
+  imports/excess-module-imports: on
+  imports/forbidden-import-style: error
+  imports/prefer-package-import: error
+
+  layout/forbidden-module-name: error
   layout/module-docstring-convention: error
+  layout/forbidden-private-module: error
+  layout/definition-order: error
+  layout/misplaced-static-helper: on
+  layout/callee-before-caller: on
+  layout/file-name-convention: error
+  layout/misplaced-private-constant: error
+  layout/redundant-module-name: on
+  layout/reexport-only-module: on
+  layout/misplaced-module-logger: error
+  layout/redundant-comment: on
+
+  visibility/internal-public-member: error
+  visibility/internal-public-module-symbol: error
   visibility/foreign-private-access: error
   visibility/misplaced-dunder-all: error
-  tests/missing-outcome-check: warning
-  tests/unbounded-wait: warning
+  visibility/internal-public-attribute: error
+  visibility/redundant-private-delegate: error
+  visibility/excess-private-definitions: error
+  visibility/reexport-convention: error
+  visibility/test-only-public-function: error
+  visibility/test-only-public-attribute: error
+  visibility/deep-package-reexport: error
+  visibility/foreign-package-reexport: error
+
+  modeling/redundant-str-enum-value: on
+  modeling/forbidden-class-affix: error
+  modeling/prefer-str-enum-discriminator: on
+  modeling/str-enum-value-convention: error
+  modeling/dataclass-field-mutation: on
+  modeling/missing-dataclass-option: error
+  modeling/duplicate-class-name: error
+  modeling/implicit-duration-unit: error
+  modeling/mutable-field-in-frozen-dataclass: error
+  modeling/parallel-record-fields: on
+  modeling/prefer-error-name: error
+
+  typing/forbidden-future-annotations: error
+  typing/redundant-future-annotations: on
+  typing/implicit-optional-default: error
+  typing/deprecated-async-contextmanager-return: error
+  typing/duplicate-literal-type: error
+  typing/prefer-deferred-annotations: on
+  typing/anonymous-tuple-type: on
+  typing/prefer-inline-type-parameters: error
+  typing/anonymous-dict-type: on
+  typing/duplicate-enum-literal: error
+
+  complexity/excess-attribute-depth: on
+  complexity/inline-call-argument: on
+  complexity/excess-positional-parameters: error
+  complexity/duplicate-function: error
+  complexity/forbidden-nested-conditional: error
+  complexity/excess-comprehension-loops: error
+  complexity/excess-constructor-decisions: {severity: error, max: 5}
+  complexity/inline-constructor-receiver: error
+  complexity/duplicate-parameter-group: on
+  complexity/excess-constructor-parameters: on
+
+  idioms/bundled-instance-assignment: error
+  idioms/prefer-match-type-dispatch: error
+  idioms/prefer-callable-instance: on
+  idioms/redundant-name-alias: error
+  idioms/missing-interface-docstring: on
+  idioms/missing-broad-except-reason: error
+  idioms/duplicate-narrowing-assert: error
+  idioms/loop-invariant-collection: error
+  idioms/redundant-getattr: on
+
+  frameworks/prefer-secret-type: error
+  frameworks/redundant-dishka-provider: on
+  frameworks/fastapi-canon-wire-model-in-router: error
+  frameworks/fastapi-canon-error-in-router: error
+  frameworks/forbidden-settings-default: error
+
+  tests/misplaced-test: error
+  tests/private-access: error
+  tests/forbidden-mock: error
+  tests/string-patch-target: error
+  tests/excess-patches: {severity: error, max: 3}
+  tests/missing-outcome-check: error
+  tests/vacuous-assertion: error
+  tests/unbounded-wait: error
+  tests/independent-case-loop: on
+  tests/missing-await-assertion: error
+  tests/nondeterministic-data: error
+  tests/missing-mirror-test: on
+  tests/missing-skip-reason: on
+  tests/duplicate-test-double: on
+  tests/missing-mock-spec: error
+  tests/duplicate-fixture-name: error
+  tests/parameter-dependent-branch: on
+  tests/inline-cleanup: on
+
+  meta/missing-tool-suppression-reason: error
+
+  # This is one flat distribution with layers and no feature or workspace members.
+  architecture/cross-feature-import: off
+  architecture/member-boundary: off
+  architecture/undeclared-member-dependency: off
+  layout/workspace-layout-convention: off
+  # The library has no shared base-class or exception hierarchy.
+  modeling/prefer-project-base-class: off
+  modeling/prefer-domain-exception: off

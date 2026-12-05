@@ -7,8 +7,8 @@ from hueify.color import RGB
 from hueify.entertainment import Frame, Tick
 from hueify.models import EntertainmentChannel
 
-from hue_beatsync.analysis import BAND_NAMES, AudioFeatures, SpectralAnalyzer
-from hue_beatsync.smoothing import Envelope
+from .analysis import BAND_NAMES, AudioFeatures, SpectralAnalyzer
+from .smoothing import Envelope
 
 _BAND_HUES = (0.0, 0.08, 0.30, 0.52, 0.75)
 _GOLDEN_ANGLE = 0.381966
@@ -59,16 +59,9 @@ class Visual:
     ) -> None:
         if not positions:
             raise ValueError("at least one channel position is required")
-        if gamma <= 0:
-            raise ValueError("gamma must be positive")
-        if not 0.0 <= floor < 1.0:
-            raise ValueError("floor must be at least 0 and below 1")
-        if not 0.0 <= brightness <= 100.0:
-            raise ValueError("brightness must be between 0 and 100")
-        if not 0.0 <= intensity <= 100.0:
-            raise ValueError("intensity must be between 0 and 100")
-        self._brightness_limit = brightness / 100.0
-        self._intensity = intensity / 100.0
+        _validate_tone_curve(gamma, floor)
+        self._brightness_limit = _percentage_fraction(brightness, name="brightness")
+        self._intensity = _percentage_fraction(intensity, name="intensity")
         self._positions = dict(positions)
         self._analyzer = analyzer
         self._gamma = gamma
@@ -318,11 +311,6 @@ _VISUALS: dict[str, type[Visual]] = {
 }
 
 
-def visual_names() -> tuple[str, ...]:
-    """Return the names accepted by :func:`create_visual`."""
-    return tuple(_VISUALS)
-
-
 def create_visual(
     name: str,
     positions: Mapping[int, float],
@@ -349,6 +337,11 @@ def create_visual(
         brightness=brightness,
         intensity=intensity,
     )
+
+
+def visual_names() -> tuple[str, ...]:
+    """Return the names accepted by :func:`create_visual`."""
+    return tuple(_VISUALS)
 
 
 @dataclass(slots=True)
@@ -458,6 +451,19 @@ class _HueDrift:
         else:
             self.value = (self.value + math.copysign(step, distance)) % 1.0
         return self.value
+
+
+def _validate_tone_curve(gamma: float, floor: float) -> None:
+    if gamma <= 0:
+        raise ValueError("gamma must be positive")
+    if not 0.0 <= floor < 1.0:
+        raise ValueError("floor must be at least 0 and below 1")
+
+
+def _percentage_fraction(value: float, *, name: str) -> float:
+    if not 0.0 <= value <= 100.0:
+        raise ValueError(f"{name} must be between 0 and 100")
+    return value / 100.0
 
 
 def _tune(envelope: Envelope, percussiveness: float) -> None:

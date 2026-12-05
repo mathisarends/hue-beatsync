@@ -5,9 +5,7 @@ from uuid import UUID
 import pytest
 from hueify.entertainment import Frame
 
-from hue_beatsync import beatsync
-from hue_beatsync.audio.sounddevice import AudioDevice
-from hue_beatsync.beatsync import BeatSync
+from hue_beatsync import AudioDevice, BeatSync, beatsync
 
 
 class Capture:

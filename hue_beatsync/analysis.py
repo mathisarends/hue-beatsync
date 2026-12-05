@@ -8,8 +8,8 @@ from itertools import pairwise
 
 import numpy as np
 
-from hue_beatsync.smoothing import Envelope, PeakFollower
-from hue_beatsync.tempo import BeatTracker
+from .smoothing import Envelope, PeakFollower
+from .tempo import BeatTracker
 
 BAND_NAMES = ("bass", "low mid", "mid", "high mid", "treble")
 
@@ -130,14 +130,7 @@ class SpectralAnalyzer:
         edges: tuple[float, ...] = _BAND_EDGES,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        if samplerate <= 0:
-            raise ValueError("samplerate must be positive")
-        if window_size <= 0:
-            raise ValueError("window_size must be positive")
-        if len(edges) != _BAND_COUNT + 1 or any(
-            low >= high for low, high in pairwise(edges)
-        ):
-            raise ValueError(f"edges must contain {_BAND_COUNT + 1} increasing values")
+        _validate_analysis_options(samplerate, window_size, edges)
 
         self._samplerate = samplerate
         self._window = np.hanning(window_size).astype(np.float32)
@@ -166,7 +159,11 @@ class SpectralAnalyzer:
         return self._features
 
     @property
-    def bands(self) -> tuple[tuple[float, float], ...]:
+    def bands(
+        self,
+    ) -> tuple[
+        tuple[float, float], ...  # smelt: ignore[TYP007] -- Public low/high pairs.
+    ]:
         return tuple(pairwise(self._edges))
 
     def now(self) -> float:
@@ -360,9 +357,8 @@ class _OnsetDetector:
         return self._percussiveness.update(0.0, delta)
 
     def _flux(self, spectrum: np.ndarray) -> float:
-        bands = np.array(
-            [spectrum[band].mean() for band in self._bands], dtype=np.float32
-        )
+        means = [spectrum[band].mean() for band in self._bands]
+        bands = np.array(means, dtype=np.float32)
         # Bands far below the loudest one hold nothing but noise, whose log
         # swings wildly for no audible reason.
         floor = max(float(bands.max()) * _ONSET_FLOOR_RATIO, 1e-9)
@@ -375,6 +371,19 @@ class _OnsetDetector:
         body = sum(float(spectrum[band].mean()) for band in self._drum_body)
         cymbals = float(spectrum[self._cymbals].mean())
         return body / max(cymbals, 1e-9)
+
+
+def _validate_analysis_options(
+    samplerate: int, window_size: int, edges: tuple[float, ...]
+) -> None:
+    if samplerate <= 0:
+        raise ValueError("samplerate must be positive")
+    if window_size <= 0:
+        raise ValueError("window_size must be positive")
+    if len(edges) != _BAND_COUNT + 1 or any(
+        low >= high for low, high in pairwise(edges)
+    ):
+        raise ValueError(f"edges must contain {_BAND_COUNT + 1} increasing values")
 
 
 def _onset_weights(edges: tuple[float, ...]) -> np.ndarray:

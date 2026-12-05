@@ -7,8 +7,8 @@ from collections.abc import Sequence
 from httpx2 import HTTPError
 from hueify.errors import HueifyError
 
-from hue_beatsync import BeatSync, input_devices, visual_names
-from hue_beatsync.areas import list_areas
+from . import BeatSync, input_devices, visual_names
+from .areas import list_areas
 
 _DEFAULT_SENSITIVITY = 1.2
 _DEFAULT_GAMMA = 1.0

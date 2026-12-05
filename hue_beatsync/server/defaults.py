@@ -3,25 +3,28 @@ from typing import Any, Protocol
 
 import yaml
 
-from hue_beatsync.server.schemas import ResolvedSettings, SyncSettings
+from .schemas import ResolvedSettings, SyncSettings
 
 _DEFAULTS_PATH = Path("beatsync.yml")
 
 
 class DefaultsStore(Protocol):
     @property
-    def current(self) -> SyncSettings: ...
+    def current(self) -> SyncSettings:
+        """Return the saved overrides before built-in defaults are applied."""
 
-    def update(self, changes: SyncSettings) -> SyncSettings: ...
+    def update(self, changes: SyncSettings) -> SyncSettings:
+        """Merge and persist the supplied fields, leaving omitted fields alone."""
 
-    def resolve(self, request: SyncSettings) -> ResolvedSettings: ...
+    def resolve(self, request: SyncSettings) -> ResolvedSettings:
+        """Resolve one request without changing the saved defaults."""
 
 
 class YmlDefaultsStore(DefaultsStore):
     """DefaultsStore backed by a YAML file on disk."""
 
     def __init__(self, path: Path | None = None) -> None:
-        self._path = (path or _DEFAULTS_PATH).absolute()
+        self._path = (path if path is not None else _DEFAULTS_PATH).absolute()
         self._defaults = self._load()
 
     @property
@@ -48,9 +51,10 @@ class YmlDefaultsStore(DefaultsStore):
         return SyncSettings.model_validate(data)
 
     def _save(self, defaults: SyncSettings) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
+        path = self._path
+        path.parent.mkdir(parents=True, exist_ok=True)
         data = _provided(defaults)
-        self._path.write_text(
+        path.write_text(
             yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
         )
 
