@@ -5,11 +5,9 @@
 FROM python:3.13-slim
 
 # sounddevice (the hue-beatsync[sounddevice] extra) loads PortAudio at
-# import time via ctypes, so the shared library must be present. git is for
-# uv to fetch hueify, which hue-beatsync pins to a commit rather than a release.
+# import time via ctypes, so the shared library must be present.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
-    git \
     libportaudio2 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -23,7 +21,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY hue_beatsync/ hue_beatsync/
 
 RUN uv sync --frozen --no-dev --extra sounddevice

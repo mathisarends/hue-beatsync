@@ -1,10 +1,11 @@
 from collections.abc import AsyncIterable
+from contextlib import suppress
 
 from dishka import Provider, Scope, make_async_container, provide
 
 from hue_beatsync.server.defaults import DefaultsStore, YmlDefaultsStore
 from hue_beatsync.server.discovery import Discovery, HueDiscovery
-from hue_beatsync.server.sync import BeatSyncManager, SyncManager
+from hue_beatsync.server.sync import BeatSyncManager, SyncManager, SyncNotRunning
 
 
 class ManagerProvider(Provider):
@@ -16,7 +17,7 @@ class ManagerProvider(Provider):
         try:
             yield manager
         finally:
-            if manager.running:
+            with suppress(SyncNotRunning):
                 await manager.stop()
 
     @provide

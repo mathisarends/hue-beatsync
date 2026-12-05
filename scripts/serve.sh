@@ -2,8 +2,7 @@
 # Runs the beatsync server natively on this machine.
 #
 # Audio capture needs the host's sound stack, which a Linux container cannot
-# reach - see hue_beatsync/server/README.md. Works from Git Bash, WSL and Linux;
-# scripts/serve.ps1 is the PowerShell equivalent.
+# reach on Windows or macOS. See hue_beatsync/server/README.md.
 set -eu
 
 port=8765
