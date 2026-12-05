@@ -1,5 +1,6 @@
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, HTTPException
+from httpx2 import HTTPError
 from hueify.errors import HueifyError
 
 from hue_beatsync.server.defaults import DefaultsStore
@@ -10,7 +11,7 @@ from hue_beatsync.server.schemas import (
     StatusResponse,
     SyncSettings,
 )
-from hue_beatsync.server.sync import SyncAlreadyRunning, SyncManager, SyncNotRunning
+from hue_beatsync.server.sync import SyncManager, SyncNotRunning
 
 router = APIRouter(route_class=DishkaRoute)
 
@@ -56,7 +57,7 @@ async def start(
         )
     try:
         await manager.start(resolved)
-    except (SyncAlreadyRunning, ValueError, RuntimeError, HueifyError) as error:
+    except (ValueError, RuntimeError, HueifyError, HTTPError) as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     return StatusResponse(running=manager.running, area=manager.area)
 

@@ -19,6 +19,9 @@ class FakeBeatSync:
         self.options = options
         self.entered = False
         self.exited = False
+        self.finish = asyncio.Event()
+        self.closed = asyncio.Event()
+        self.error: Exception | None = None
 
     async def __aenter__(self) -> Self:
         self.entered = True
@@ -26,9 +29,12 @@ class FakeBeatSync:
 
     async def __aexit__(self, *args: object) -> None:
         self.exited = True
+        self.closed.set()
 
     async def run(self) -> None:
-        await asyncio.Event().wait()
+        await self.finish.wait()
+        if self.error is not None:
+            raise self.error
 
 
 @pytest.fixture
@@ -121,3 +127,82 @@ async def test_stop_rejects_when_no_sync_is_running() -> None:
 
     with pytest.raises(SyncNotRunning, match="no sync is running"):
         await manager.stop()
+
+
+@pytest.mark.parametrize("fails", [False, True])
+async def test_completed_stream_releases_its_context_and_can_restart(
+    beatsyncs: list[FakeBeatSync], fails: bool
+) -> None:
+    manager = BeatSyncManager()
+    await manager.start(ResolvedSettings(area="Office"))
+    stream = beatsyncs[0]
+    if fails:
+        stream.error = RuntimeError("audio input disconnected")
+    stream.finish.set()
+    await asyncio.wait_for(stream.closed.wait(), timeout=1)
+
+    assert manager.running is False
+    assert manager.area is None
+    await manager.start(ResolvedSettings(area="Office"))
+    await manager.stop()
+    assert len(beatsyncs) == 2
+    assert all(stream.exited for stream in beatsyncs)
+
+
+async def test_start_rejects_overlap_during_bridge_connection(
+    beatsyncs: list[FakeBeatSync], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connecting = asyncio.Event()
+    connected = asyncio.Event()
+
+    async def enter(stream: FakeBeatSync) -> FakeBeatSync:
+        connecting.set()
+        await connected.wait()
+        return stream
+
+    monkeypatch.setattr(FakeBeatSync, "__aenter__", enter)
+    manager = BeatSyncManager()
+    first = asyncio.create_task(manager.start(ResolvedSettings(area="Office")))
+    await asyncio.wait_for(connecting.wait(), timeout=1)
+    second = asyncio.create_task(manager.start(ResolvedSettings(area="Kitchen")))
+    await asyncio.sleep(0)
+    connected.set()
+
+    await first
+    with pytest.raises(SyncAlreadyRunning, match="Office"):
+        await second
+    assert len(beatsyncs) == 1
+    await manager.stop()
+
+
+async def test_stop_waits_for_cleanup_before_a_start_can_proceed(
+    beatsyncs: list[FakeBeatSync], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closing = asyncio.Event()
+    allow_close = asyncio.Event()
+    original_exit = FakeBeatSync.__aexit__
+
+    async def exit_stream(stream: FakeBeatSync, *args: object) -> None:
+        closing.set()
+        await allow_close.wait()
+        await original_exit(stream, *args)
+
+    monkeypatch.setattr(FakeBeatSync, "__aexit__", exit_stream)
+    manager = BeatSyncManager()
+    await manager.start(ResolvedSettings(area="Office"))
+    beatsyncs[0].finish.set()
+    await asyncio.wait_for(closing.wait(), timeout=1)
+
+    stop = asyncio.create_task(manager.stop())
+    await asyncio.sleep(0)
+    restart = asyncio.create_task(manager.start(ResolvedSettings(area="Kitchen")))
+    await asyncio.sleep(0)
+    assert not stop.done()
+    assert len(beatsyncs) == 1
+
+    allow_close.set()
+    await stop
+    await restart
+    assert beatsyncs[0].exited
+    assert manager.area == "Kitchen"
+    await manager.stop()

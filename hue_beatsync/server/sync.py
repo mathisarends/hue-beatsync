@@ -1,8 +1,11 @@
 import asyncio
+import logging
 from typing import Protocol
 
 from hue_beatsync import BeatSync
 from hue_beatsync.server.schemas import ResolvedSettings
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class SyncAlreadyRunning(RuntimeError):
@@ -29,49 +32,72 @@ class BeatSyncManager(SyncManager):
     """Owns the single BeatSync stream this server is allowed to run."""
 
     def __init__(self) -> None:
-        self._beatsync: BeatSync | None = None
+        self._lock = asyncio.Lock()
+        self._area: str | None = None
+        self._stream: asyncio.Task[None] | None = None
         self._task: asyncio.Task[None] | None = None
 
     @property
     def running(self) -> bool:
-        return self._task is not None and not self._task.done()
+        return self._task is not None
 
     @property
     def area(self) -> str | None:
-        return self._beatsync.area_name if self._beatsync else None
+        return self._area
 
     async def start(self, settings: ResolvedSettings) -> None:
-        if self.running:
-            raise SyncAlreadyRunning(f"already streaming to {self.area!r}")
-        if settings.area is None:
-            raise ValueError("area is required")
-        beatsync = BeatSync(
-            settings.area,
-            device=settings.audio.device,
-            mode=settings.visual.mode,
-            rate=settings.visual.rate,
-            brightness=settings.visual.brightness,
-            intensity=settings.visual.intensity,
-            sensitivity=settings.analysis.sensitivity,
-            gamma=settings.analysis.gamma,
-            floor=settings.analysis.floor,
-            max_frequency=settings.analysis.max_frequency,
-            exclusive=settings.audio.exclusive,
-            gain=settings.audio.gain,
-        )
-        await beatsync.__aenter__()
-        self._beatsync = beatsync
-        self._task = asyncio.create_task(beatsync.run())
+        async with self._lock:
+            if self.running:
+                raise SyncAlreadyRunning(f"already streaming to {self.area!r}")
+            if settings.area is None:
+                raise ValueError("area is required")
+            beatsync = BeatSync(
+                settings.area,
+                device=settings.audio.device,
+                mode=settings.visual.mode,
+                rate=settings.visual.rate,
+                brightness=settings.visual.brightness,
+                intensity=settings.visual.intensity,
+                sensitivity=settings.analysis.sensitivity,
+                gamma=settings.analysis.gamma,
+                floor=settings.analysis.floor,
+                max_frequency=settings.analysis.max_frequency,
+                exclusive=settings.audio.exclusive,
+                gain=settings.audio.gain,
+            )
+            await beatsync.__aenter__()
+            self._area = beatsync.area_name
+            self._stream = asyncio.create_task(beatsync.run())
+            self._task = asyncio.create_task(self._finish(beatsync, self._stream))
+            self._task.add_done_callback(_observe_cleanup)
 
     async def stop(self) -> None:
-        if not self.running or self._beatsync is None or self._task is None:
-            raise SyncNotRunning("no sync is running")
-        task, beatsync = self._task, self._beatsync
-        self._task = None
-        self._beatsync = None
-        task.cancel()
+        async with self._lock:
+            if self._stream is None or self._task is None:
+                raise SyncNotRunning("no sync is running")
+            # Cancel playback independently so it cannot interrupt bridge cleanup.
+            self._stream.cancel()
+            await asyncio.shield(self._task)
+
+    async def _finish(self, beatsync: BeatSync, stream: asyncio.Task[None]) -> None:
         try:
-            await task
+            await stream
         except asyncio.CancelledError:
             pass
-        await beatsync.__aexit__(None, None, None)
+        except Exception:
+            _LOGGER.exception("BeatSync stream failed for %r", self.area)
+        finally:
+            try:
+                await beatsync.__aexit__(None, None, None)
+            except Exception:
+                _LOGGER.exception("Could not close BeatSync for %r", self.area)
+                raise
+            finally:
+                self._area = None
+                self._stream = None
+                self._task = None
+
+
+def _observe_cleanup(task: asyncio.Task[None]) -> None:
+    if not task.cancelled():
+        task.exception()
