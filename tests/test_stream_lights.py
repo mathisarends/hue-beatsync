@@ -1,8 +1,7 @@
-import sys
-
 import pytest
 
-from examples import stream_lights
+from hue_beatsync import cli
+from hue_beatsync.areas import EntertainmentArea
 
 
 @pytest.mark.parametrize(
@@ -14,14 +13,13 @@ from examples import stream_lights
         (["--brightness", "0", "--intensity", "75"], 0, 75),
     ],
 )
-async def test_cli_passes_percentages_to_beatsync(
-    monkeypatch, mocker, flags, brightness, intensity
-):
-    monkeypatch.setattr(sys, "argv", ["stream_lights", *flags])
-    sync = mocker.patch.object(stream_lights, "BeatSync", autospec=True)
+def test_cli_passes_percentages_to_beatsync(mocker, flags, brightness, intensity):
+    sync = mocker.patch.object(cli, "BeatSync", autospec=True)
 
-    await stream_lights.main()
+    assert cli.main(["--area", "Music", *flags]) == 0
 
+    assert sync.call_args.args == ("Music",)
+    assert sync.call_args.kwargs["device"] is None
     assert sync.call_args.kwargs["brightness"] == brightness
     assert sync.call_args.kwargs["intensity"] == intensity
 
@@ -35,13 +33,32 @@ async def test_cli_passes_percentages_to_beatsync(
         ("--brightness", "high"),
     ],
 )
-async def test_cli_rejects_invalid_percentages(monkeypatch, capsys, flag, value):
-    monkeypatch.setattr(sys, "argv", ["stream_lights", flag, value])
-
+def test_cli_rejects_invalid_percentages(capsys, flag, value):
     with pytest.raises(SystemExit) as error:
-        await stream_lights.main()
+        cli.main(["--area", "Music", flag, value])
 
     assert error.value.code == 2
     message = capsys.readouterr().err
     assert f"argument {flag}:" in message
     assert "between 0 and 100" in message
+
+
+def test_cli_discovers_areas_without_starting_a_stream(mocker, capsys):
+    mocker.patch.object(
+        cli,
+        "list_areas",
+        return_value=[EntertainmentArea("area-id", "Music", False, 2)],
+    )
+    sync = mocker.patch.object(cli, "BeatSync")
+
+    assert cli.main(["--list-areas"]) == 0
+    assert capsys.readouterr().out == "Music (area-id)\n"
+    sync.assert_not_called()
+
+
+def test_cli_requires_explicit_area_for_streaming(capsys):
+    with pytest.raises(SystemExit) as error:
+        cli.main([])
+
+    assert error.value.code == 2
+    assert "use --list-areas" in capsys.readouterr().err

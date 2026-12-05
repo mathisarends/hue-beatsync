@@ -2,6 +2,7 @@ import asyncio
 from contextlib import AsyncExitStack
 from types import TracebackType
 from typing import Self
+from uuid import UUID
 
 from hueify import Hueify
 from hueify.entertainment import EntertainmentStream
@@ -79,7 +80,12 @@ class BeatSync:
         try:
             stack.enter_context(fine_timer())
             hue = await stack.enter_async_context(Hueify())
-            area = await hue.entertainment.find_by_name(self.area_name)
+            try:
+                area_id = UUID(self.area_name)
+            except ValueError:
+                area = await hue.entertainment.find_by_name(self.area_name)
+            else:
+                area = await hue.entertainment.get_one(area_id)
             if area.is_streaming:
                 raise RuntimeError(
                     f"Entertainment area {self.area_name!r} is already streaming"

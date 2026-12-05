@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import create_autospec
+from uuid import UUID
 
 import pytest
 from hueify.entertainment import Frame
@@ -50,6 +51,10 @@ class Entertainment:
         assert name == self.area.name
         return self.area
 
+    async def get_one(self, area_id):
+        assert area_id == self.area.id
+        return self.area
+
     def stream(self, area, rate):
         self.opened = area
         self.rate = rate
@@ -76,17 +81,27 @@ def device():
 
 @pytest.fixture
 def area():
-    return SimpleNamespace(name="Music", is_streaming=False)
+    return SimpleNamespace(
+        name="Music",
+        id=UUID("120832f1-f239-4e16-a722-d41279dffb13"),
+        is_streaming=False,
+    )
 
 
+@pytest.mark.parametrize("area_field", ["name", "id"])
 async def test_context_connects_capture_analysis_visual_and_stream(
-    monkeypatch, device, area
+    monkeypatch, device, area, area_field
 ):
     entertainment = Entertainment(area)
     hue = Hue(entertainment)
     monkeypatch.setattr(beatsync, "Hueify", lambda: hue)
     sync = BeatSync(
-        "Music", device=device, mode="spectrum", rate=40, brightness=35, intensity=0
+        str(getattr(area, area_field)),
+        device=device,
+        mode="spectrum",
+        rate=40,
+        brightness=35,
+        intensity=0,
     )
     capture = Capture()
     sync.capture = capture

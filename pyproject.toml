@@ -17,6 +17,9 @@ dependencies = [
 [project.optional-dependencies]
 sounddevice = ["sounddevice>=0.5.2"]
 
+[project.scripts]
+hue-beatsync = "hue_beatsync.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
