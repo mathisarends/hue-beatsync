@@ -72,3 +72,14 @@ def test_update_preserves_unspecified_values_and_persists_result(tmp_path) -> No
     assert updated.analysis.sensitivity == 1.5
     assert updated.analysis.gamma == 1.1
     assert reloaded.current == updated
+
+
+def test_implicit_defaults_file_belongs_to_the_working_directory(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    store = YmlDefaultsStore()
+    store.update(SyncSettings(area="Bühne"))
+
+    assert (tmp_path / "beatsync.yml").read_text(encoding="utf-8") == "area: Bühne\n"
+    assert YmlDefaultsStore().current.area == "Bühne"

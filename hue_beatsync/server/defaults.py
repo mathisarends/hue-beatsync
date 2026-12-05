@@ -5,8 +5,7 @@ import yaml
 
 from hue_beatsync.server.schemas import ResolvedSettings, SyncSettings
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_DEFAULTS_PATH = _REPO_ROOT / "beatsync.yml"
+_DEFAULTS_PATH = Path("beatsync.yml")
 
 
 class DefaultsStore(Protocol):
@@ -22,7 +21,7 @@ class YmlDefaultsStore(DefaultsStore):
     """DefaultsStore backed by a YAML file on disk."""
 
     def __init__(self, path: Path | None = None) -> None:
-        self._path = path or _DEFAULTS_PATH
+        self._path = (path or _DEFAULTS_PATH).absolute()
         self._defaults = self._load()
 
     @property
@@ -30,11 +29,12 @@ class YmlDefaultsStore(DefaultsStore):
         return self._defaults
 
     def update(self, changes: SyncSettings) -> SyncSettings:
-        self._defaults = SyncSettings.model_validate(
+        defaults = SyncSettings.model_validate(
             _layer(_provided(self._defaults), _provided(changes))
         )
-        self._save()
-        return self._defaults
+        self._save(defaults)
+        self._defaults = defaults
+        return defaults
 
     def resolve(self, request: SyncSettings) -> ResolvedSettings:
         return ResolvedSettings.model_validate(
@@ -44,13 +44,15 @@ class YmlDefaultsStore(DefaultsStore):
     def _load(self) -> SyncSettings:
         if not self._path.exists():
             return SyncSettings()
-        data = yaml.safe_load(self._path.read_text()) or {}
+        data = yaml.safe_load(self._path.read_text(encoding="utf-8")) or {}
         return SyncSettings.model_validate(data)
 
-    def _save(self) -> None:
+    def _save(self, defaults: SyncSettings) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        data = _provided(self._defaults)
-        self._path.write_text(yaml.safe_dump(data, sort_keys=False))
+        data = _provided(defaults)
+        self._path.write_text(
+            yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+        )
 
 
 def _provided(settings: SyncSettings) -> dict[str, Any]:

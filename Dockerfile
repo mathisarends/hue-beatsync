@@ -21,7 +21,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY hue_beatsync/ hue_beatsync/
 
 RUN uv sync --frozen --no-dev --extra sounddevice
