@@ -16,3 +16,6 @@
   default.
 - Commit completed changes in small, coherent steps when working across multiple
   concerns.
+- Before editing Python, run Smelt `context <path> --guide` for the file and its
+  tests. Run `check --changed --strict-coverage --fail-on warning` after editing.
+  Use the pinned `uvx` invocation from the README.

@@ -43,6 +43,17 @@ jobs:
       - name: Test
         run: uv run --no-sync pytest
 
+  smelt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Check Python architecture and tests
+        run: uvx --python 3.14 --from smelt-cli==0.22.0 smelt check --strict-coverage --fail-on warning --format github
+
   windows-wheel:
     runs-on: windows-latest
     steps:

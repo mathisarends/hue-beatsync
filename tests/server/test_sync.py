@@ -168,9 +168,9 @@ async def test_start_rejects_overlap_during_bridge_connection(
     await asyncio.sleep(0)
     connected.set()
 
-    await first
+    await asyncio.wait_for(first, timeout=1)
     with pytest.raises(SyncAlreadyRunning, match="Office"):
-        await second
+        await asyncio.wait_for(second, timeout=1)
     assert len(beatsyncs) == 1
     await manager.stop()
 
@@ -201,8 +201,8 @@ async def test_stop_waits_for_cleanup_before_a_start_can_proceed(
     assert len(beatsyncs) == 1
 
     allow_close.set()
-    await stop
-    await restart
+    await asyncio.wait_for(stop, timeout=1)
+    await asyncio.wait_for(restart, timeout=1)
     assert beatsyncs[0].exited
     assert manager.area == "Kitchen"
     await manager.stop()

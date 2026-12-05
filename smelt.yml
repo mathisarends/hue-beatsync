@@ -1,0 +1,49 @@
+version: 2
+
+project:
+  root_packages: [hue_beatsync, examples]
+  source_roots: ['.']
+  test_roots: [tests]
+
+suppressions:
+  require_reason: true
+
+architecture:
+  import_graph:
+    cycles: [modules]
+  layers:
+    signal:
+      modules: [hue_beatsync.analysis, hue_beatsync.smoothing, hue_beatsync.tempo]
+      may_depend_on: []
+      third_party:
+        default: deny
+        allow: [numpy]
+    adapters:
+      modules:
+        - hue_beatsync.areas
+        - hue_beatsync.audio
+        - hue_beatsync.diagnostics
+        - hue_beatsync.timing
+        - hue_beatsync.visuals
+      may_depend_on: [signal]
+    sync:
+      modules: [hue_beatsync.beatsync]
+      may_depend_on: [signal, adapters]
+    interfaces:
+      modules: [hue_beatsync.cli, hue_beatsync.server, examples]
+      may_depend_on: [adapters, sync]
+
+style:
+  module_docstrings: forbid
+
+rules:
+  architecture/layer-boundary: error
+  architecture/forbidden-third-party-import: error
+  architecture/import-cycle: error
+  architecture/shared-imports-feature: error
+  architecture/uncovered-source: error
+  layout/module-docstring-convention: error
+  visibility/foreign-private-access: error
+  visibility/misplaced-dunder-all: error
+  tests/missing-outcome-check: warning
+  tests/unbounded-wait: warning
