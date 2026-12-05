@@ -7,7 +7,8 @@ requires-python = ">=3.13"
 dependencies = [
     "dishka>=1.4.0",
     "fastapi>=0.124.0",
-    "hueify[entertainment]",
+    "httpx2>=2.17.0",
+    "hueify[entertainment]>=0.11.0",
     "numpy>=2.5.1",
     "pyyaml>=6.0.2",
     "uvicorn[standard]>=0.34.0",
@@ -15,12 +16,6 @@ dependencies = [
 
 [project.optional-dependencies]
 sounddevice = ["sounddevice>=0.5.2"]
-
-# Pinned to an unreleased hueify commit for its hardened entertainment stream.
-# That commit still reports version 0.8.1, so the pin is the commit, not a
-# version range. Move back to a PyPI release once hueify publishes one.
-[tool.uv.sources]
-hueify = { git = "https://github.com/mathisarends/hueify", rev = "9f5c060c0db9d56a778589cfb70a97b285b2d4c4" }
 
 [build-system]
 requires = ["hatchling"]

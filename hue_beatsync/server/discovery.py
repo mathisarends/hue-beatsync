@@ -1,7 +1,7 @@
 import asyncio
 from typing import Protocol
 
-import httpx
+import httpx2
 from hueify.errors import HueifyError
 
 from hue_beatsync import AudioDevice, input_devices, resolve_device
@@ -43,7 +43,7 @@ class HueDiscovery(Discovery):
     async def areas(self) -> list[AreaInfo]:
         try:
             areas = await list_areas()
-        except (HueifyError, httpx.HTTPError, RuntimeError, ValueError) as error:
+        except (HueifyError, httpx2.HTTPError, RuntimeError, ValueError) as error:
             raise DiscoveryUnavailable(str(error)) from error
         return [_area(area) for area in areas]
 

@@ -2,6 +2,7 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
+import httpx2
 import pytest
 
 import hue_beatsync.server.discovery as discovery_module
@@ -131,11 +132,13 @@ async def test_areas_map_bridge_data(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("error_type", [RuntimeError, httpx2.ConnectError])
 async def test_area_backend_failures_are_normalized(
     monkeypatch: pytest.MonkeyPatch,
+    error_type: type[Exception],
 ) -> None:
     async def fail() -> None:
-        raise RuntimeError("bridge offline")
+        raise error_type("bridge offline")
 
     monkeypatch.setattr(discovery_module, "list_areas", fail)
 
