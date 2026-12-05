@@ -3,7 +3,8 @@ import logging
 from typing import Protocol
 
 from hue_beatsync import BeatSync
-from hue_beatsync.server.schemas import ResolvedSettings
+
+from .schemas import ResolvedSettings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -18,14 +19,18 @@ class SyncNotRunning(RuntimeError):
 
 class SyncManager(Protocol):
     @property
-    def running(self) -> bool: ...
+    def running(self) -> bool:
+        """Whether the manager still owns the stream, including during cleanup."""
 
     @property
-    def area(self) -> str | None: ...
+    def area(self) -> str | None:
+        """The selected area name or ID while the manager owns a stream."""
 
-    async def start(self, settings: ResolvedSettings) -> None: ...
+    async def start(self, settings: ResolvedSettings) -> None:
+        """Open one stream or raise if another stream already owns the manager."""
 
-    async def stop(self) -> None: ...
+    async def stop(self) -> None:
+        """Stop playback and wait until the bridge and audio input are released."""
 
 
 class BeatSyncManager(SyncManager):
@@ -85,6 +90,7 @@ class BeatSyncManager(SyncManager):
         except asyncio.CancelledError:
             pass
         except Exception:
+            # A background stream can fail after its start request has returned.
             _LOGGER.exception("BeatSync stream failed for %r", self.area)
         finally:
             try:

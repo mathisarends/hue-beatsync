@@ -5,7 +5,7 @@ from typing import Any, Self
 
 import numpy as np
 
-from hue_beatsync.audio.ports import BlockListener
+from .ports import BlockListener
 
 _DEFAULT_BLOCK_SIZE = 512
 
@@ -20,22 +20,6 @@ class AudioDevice:
 
     def __str__(self) -> str:
         return f"[{self.index}] {self.name} ({self.host_api}, {self.samplerate} Hz)"
-
-
-def input_devices() -> list[AudioDevice]:
-    sd = _load_sounddevice()
-    host_apis = sd.query_hostapis()
-    return [
-        AudioDevice(
-            index=index,
-            name=device["name"].strip(),
-            samplerate=round(device["default_samplerate"]),
-            channels=device["max_input_channels"],
-            host_api=host_apis[device["hostapi"]]["name"],
-        )
-        for index, device in enumerate(sd.query_devices())
-        if device["max_input_channels"] > 0
-    ]
 
 
 def resolve_device(wanted: int | str | None = None) -> AudioDevice:
@@ -69,6 +53,22 @@ def resolve_device(wanted: int | str | None = None) -> AudioDevice:
     return match
 
 
+def input_devices() -> list[AudioDevice]:
+    sd = _load_sounddevice()
+    host_apis = sd.query_hostapis()
+    return [
+        AudioDevice(
+            index=index,
+            name=device["name"].strip(),
+            samplerate=round(device["default_samplerate"]),
+            channels=device["max_input_channels"],
+            host_api=host_apis[device["hostapi"]]["name"],
+        )
+        for index, device in enumerate(sd.query_devices())
+        if device["max_input_channels"] > 0
+    ]
+
+
 class SoundDeviceCapture:
     """A sounddevice input stream that pushes mono blocks to a listener.
 
@@ -83,8 +83,8 @@ class SoundDeviceCapture:
     unamplified raw hardware output, often 30-50 dB quieter than the level the
     gated stream would have shown. ``gain`` compensates, with no safe default -
     it depends on the microphone. Measure a device first: a multiplier that
-    clears ``analysis.SILENCE_RMS`` with headroom and does not clip the
-    loudest music expected.
+    clears the analyzer's silence threshold with headroom and does not clip
+    the loudest music expected.
     """
 
     def __init__(
@@ -95,16 +95,7 @@ class SoundDeviceCapture:
         exclusive: bool = False,
         gain: float = 1.0,
     ) -> None:
-        if block_size <= 0:
-            raise ValueError("block_size must be positive")
-        if exclusive and "WASAPI" not in device.host_api:
-            raise ValueError(
-                f"Exclusive mode needs a WASAPI device, {device.name!r} is "
-                f"{device.host_api}."
-            )
-        if gain <= 0.0:
-            raise ValueError(f"gain must be positive, got {gain}")
-
+        _validate_capture_options(device, block_size, exclusive=exclusive, gain=gain)
         self.device = device
         self.block_size = block_size
         self.exclusive = exclusive
@@ -134,6 +125,9 @@ class SoundDeviceCapture:
     def failure(self) -> BaseException | None:
         return self._failure
 
+    def __enter__(self) -> Self:
+        return self.start()
+
     def start(self) -> Self:
         sd = _load_sounddevice()
         extra = sd.WasapiSettings(exclusive=True) if self.exclusive else None
@@ -157,9 +151,6 @@ class SoundDeviceCapture:
         self._stream.close()
         self._stream = None
 
-    def __enter__(self) -> Self:
-        return self.start()
-
     def __exit__(
         self,
         exc_type: type[BaseException] | None,
@@ -180,7 +171,22 @@ class SoundDeviceCapture:
         try:
             self._listener(mono, frames / self.samplerate)
         except Exception as error:
+            # PortAudio cannot propagate a listener failure back to the caller.
             self._failure = error
+
+
+def _validate_capture_options(
+    device: AudioDevice, block_size: int, *, exclusive: bool, gain: float
+) -> None:
+    if block_size <= 0:
+        raise ValueError("block_size must be positive")
+    if exclusive and "WASAPI" not in device.host_api:
+        raise ValueError(
+            f"Exclusive mode needs a WASAPI device, {device.name!r} is "
+            f"{device.host_api}."
+        )
+    if gain <= 0.0:
+        raise ValueError(f"gain must be positive, got {gain}")
 
 
 def _load_sounddevice() -> Any:

@@ -51,11 +51,11 @@ def test_fine_timer_does_not_release_a_period_it_never_got(winmm):
     assert winmm.calls == [("begin", 1)]
 
 
-def test_fine_timer_does_nothing_off_windows(monkeypatch):
+def test_fine_timer_does_nothing_off_windows(monkeypatch, mocker):
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(
-        ctypes, "WinDLL", lambda name: pytest.fail("loaded winmm"), raising=False
-    )
+    load_library = mocker.patch.object(ctypes, "WinDLL", create=True)
 
     with fine_timer():
         pass
+
+    load_library.assert_not_called()

@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 
-from hue_beatsync.server.dependencies import container
-from hue_beatsync.server.routes import router
+from .dependencies import container
+from .routes import router
 
 
 @asynccontextmanager

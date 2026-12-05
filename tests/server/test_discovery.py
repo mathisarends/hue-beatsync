@@ -1,42 +1,17 @@
-from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any
 
 import httpx2
 import pytest
 
 import hue_beatsync.server.discovery as discovery_module
+from hue_beatsync import AudioDevice
 from hue_beatsync.server.discovery import DiscoveryUnavailable, HueDiscovery
 
 
-@pytest.fixture(autouse=True)
-def run_blocking_calls_inline(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def to_thread(function: Callable[[], Any]) -> Any:
-        return function()
-
-    monkeypatch.setattr(discovery_module.asyncio, "to_thread", to_thread)
-
-
-def test_query_devices_returns_inputs_and_default_index(
+async def test_devices_tolerates_a_missing_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    devices = [object()]
-    monkeypatch.setattr(discovery_module, "input_devices", lambda: devices)
-    monkeypatch.setattr(
-        discovery_module,
-        "resolve_device",
-        lambda: SimpleNamespace(index=3),
-    )
-
-    result = HueDiscovery()._query_devices()
-
-    assert result == (devices, 3)
-
-
-def test_query_devices_tolerates_a_missing_default(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    devices = [object()]
+    devices = [AudioDevice(3, "Microphone", 48_000, 1, "Windows WASAPI")]
 
     def fail_to_resolve() -> None:
         raise RuntimeError("no default device")
@@ -44,35 +19,25 @@ def test_query_devices_tolerates_a_missing_default(
     monkeypatch.setattr(discovery_module, "input_devices", lambda: devices)
     monkeypatch.setattr(discovery_module, "resolve_device", fail_to_resolve)
 
-    result = HueDiscovery()._query_devices()
+    result = await HueDiscovery().devices()
 
-    assert result == (devices, None)
+    assert len(result) == 1
+    assert result[0].index == 3
+    assert result[0].is_default is False
 
 
 @pytest.mark.asyncio
 async def test_devices_map_backend_data_and_mark_the_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    discovery = HueDiscovery()
     devices = [
-        SimpleNamespace(
-            index=3,
-            name="Speakers",
-            samplerate=48_000,
-            channels=2,
-            host_api="Windows WASAPI",
-        ),
-        SimpleNamespace(
-            index=4,
-            name="Microphone",
-            samplerate=44_100,
-            channels=1,
-            host_api="MME",
-        ),
+        AudioDevice(3, "Speakers", 48_000, 2, "Windows WASAPI"),
+        AudioDevice(4, "Microphone", 44_100, 1, "MME"),
     ]
-    monkeypatch.setattr(discovery, "_query_devices", lambda: (devices, 3))
+    monkeypatch.setattr(discovery_module, "input_devices", lambda: devices)
+    monkeypatch.setattr(discovery_module, "resolve_device", lambda: devices[0])
 
-    result = await discovery.devices()
+    result = await HueDiscovery().devices()
 
     assert [device.index for device in result] == [3, 4]
     assert result[0].is_default is True
@@ -85,26 +50,27 @@ async def test_devices_map_backend_data_and_mark_the_default(
 async def test_devices_report_an_empty_backend_as_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    discovery = HueDiscovery()
-    monkeypatch.setattr(discovery, "_query_devices", lambda: ([], None))
+    def fail_to_resolve() -> None:
+        raise RuntimeError("no default device")
+
+    monkeypatch.setattr(discovery_module, "input_devices", list)
+    monkeypatch.setattr(discovery_module, "resolve_device", fail_to_resolve)
 
     with pytest.raises(DiscoveryUnavailable, match="No audio input device found"):
-        await discovery.devices()
+        await HueDiscovery().devices()
 
 
 @pytest.mark.asyncio
 async def test_device_backend_failures_are_normalized(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    discovery = HueDiscovery()
-
     def fail() -> None:
         raise RuntimeError("PortAudio failed")
 
-    monkeypatch.setattr(discovery, "_query_devices", fail)
+    monkeypatch.setattr(discovery_module, "input_devices", fail)
 
     with pytest.raises(DiscoveryUnavailable, match="PortAudio failed"):
-        await discovery.devices()
+        await HueDiscovery().devices()
 
 
 @pytest.mark.asyncio

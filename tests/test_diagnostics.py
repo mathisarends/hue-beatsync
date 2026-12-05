@@ -1,8 +1,6 @@
 import pytest
 
-from hue_beatsync import diagnostics
-from hue_beatsync.analysis import AudioFeatures
-from hue_beatsync.audio import AudioDevice
+from hue_beatsync import AudioDevice, AudioFeatures, diagnostics
 
 SILENT = AudioFeatures((0.0,) * 5, 0.0, 0.5, 4, 0.0, 0.0, None, 0.0, True)
 ACTIVE = AudioFeatures(

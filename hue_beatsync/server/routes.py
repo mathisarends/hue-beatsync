@@ -3,15 +3,15 @@ from fastapi import APIRouter, HTTPException
 from httpx2 import HTTPError
 from hueify.errors import HueifyError
 
-from hue_beatsync.server.defaults import DefaultsStore
-from hue_beatsync.server.discovery import Discovery, DiscoveryUnavailable
-from hue_beatsync.server.schemas import (
+from .defaults import DefaultsStore
+from .discovery import Discovery, DiscoveryUnavailable
+from .schemas import (
     AreaInfo,
     AudioDeviceInfo,
     StatusResponse,
     SyncSettings,
 )
-from hue_beatsync.server.sync import SyncManager, SyncNotRunning
+from .sync import SyncManager, SyncNotRunning
 
 router = APIRouter(route_class=DishkaRoute)
 

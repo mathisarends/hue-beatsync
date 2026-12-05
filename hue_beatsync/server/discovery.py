@@ -6,7 +6,8 @@ from hueify.errors import HueifyError
 
 from hue_beatsync import AudioDevice, input_devices, resolve_device
 from hue_beatsync.areas import EntertainmentArea, list_areas
-from hue_beatsync.server.schemas import AreaInfo, AudioDeviceInfo
+
+from .schemas import AreaInfo, AudioDeviceInfo
 
 
 class DiscoveryUnavailable(RuntimeError):
@@ -14,9 +15,11 @@ class DiscoveryUnavailable(RuntimeError):
 
 
 class Discovery(Protocol):
-    async def devices(self) -> list[AudioDeviceInfo]: ...
+    async def devices(self) -> list[AudioDeviceInfo]:
+        """List available audio inputs and mark the system default when known."""
 
-    async def areas(self) -> list[AreaInfo]: ...
+    async def areas(self) -> list[AreaInfo]:
+        """List the bridge's Entertainment areas and their active-stream status."""
 
 
 class HueDiscovery(Discovery):

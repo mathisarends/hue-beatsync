@@ -150,6 +150,16 @@ uv run ruff format --check .
 uv run pytest
 ```
 
+The [Smelt policy](smelt.yml) checks Python import boundaries, package conventions,
+and test quality. Install the pre-commit hooks with `uv run pre-commit install`.
+The Smelt hook checks staged changes. Run the same full check as CI with:
+
+```powershell
+uvx --python 3.14 --from smelt-cli==0.22.0 smelt check --strict-coverage --fail-on warning
+```
+
+Keep the Smelt version in `.pre-commit-config.yaml` and the CI workflow in sync.
+
 ## License
 
 [MIT](LICENSE)

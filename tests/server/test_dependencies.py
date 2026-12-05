@@ -1,5 +1,5 @@
 import pytest
-from dishka import make_async_container
+from dishka import AsyncContainer, make_async_container
 
 import hue_beatsync.server.dependencies as dependencies_module
 from hue_beatsync.server.defaults import DefaultsStore, YmlDefaultsStore
@@ -8,20 +8,26 @@ from hue_beatsync.server.discovery import Discovery, HueDiscovery
 from hue_beatsync.server.sync import BeatSyncManager, SyncManager
 
 
-@pytest.mark.asyncio
-async def test_provider_wires_production_adapters() -> None:
+@pytest.fixture
+async def production_container():
     container = make_async_container(ManagerProvider())
-
     try:
-        manager = await container.get(SyncManager)
-        defaults = await container.get(DefaultsStore)
-        discovery = await container.get(Discovery)
-
-        assert isinstance(manager, BeatSyncManager)
-        assert isinstance(defaults, YmlDefaultsStore)
-        assert isinstance(discovery, HueDiscovery)
+        yield container
     finally:
         await container.close()
+
+
+@pytest.mark.asyncio
+async def test_provider_wires_production_adapters(
+    production_container: AsyncContainer,
+) -> None:
+    manager = await production_container.get(SyncManager)
+    defaults = await production_container.get(DefaultsStore)
+    discovery = await production_container.get(Discovery)
+
+    assert isinstance(manager, BeatSyncManager)
+    assert isinstance(defaults, YmlDefaultsStore)
+    assert isinstance(discovery, HueDiscovery)
 
 
 @pytest.mark.asyncio

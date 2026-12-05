@@ -7,14 +7,14 @@ from uuid import UUID
 from hueify import Hueify
 from hueify.entertainment import EntertainmentStream
 
-from hue_beatsync.analysis import SpectralAnalyzer, band_edges
-from hue_beatsync.audio.sounddevice import (
+from .analysis import SpectralAnalyzer, band_edges
+from .audio import (
     AudioDevice,
     SoundDeviceCapture,
     resolve_device,
 )
-from hue_beatsync.timing import fine_timer
-from hue_beatsync.visuals import Visual, channel_positions, create_visual
+from .timing import fine_timer
+from .visuals import Visual, channel_positions, create_visual
 
 _DEFAULT_MODE = "pulse"
 _DEFAULT_RATE = 50
@@ -23,7 +23,7 @@ _DEFAULT_GAMMA = 1.0
 _DEFAULT_FLOOR = 0.12
 _DEFAULT_LEAD = 0.1
 _DEFAULT_MAX_FREQUENCY = 14_000.0
-_FAILURE_POLL_INTERVAL = 0.05
+_FAILURE_POLL_INTERVAL_SECONDS = 0.05
 
 
 class BeatSync:
@@ -165,5 +165,5 @@ class BeatSync:
 
     async def _wait_for_capture_failure(self) -> BaseException:
         while self.capture.failure is None:
-            await asyncio.sleep(_FAILURE_POLL_INTERVAL)
+            await asyncio.sleep(_FAILURE_POLL_INTERVAL_SECONDS)
         return self.capture.failure
