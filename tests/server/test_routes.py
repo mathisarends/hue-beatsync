@@ -7,8 +7,7 @@ from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx2 import ConnectError
-from hueify.errors import AmbiguousResourceError
+from hueify.errors import AmbiguousResourceError, BridgeConnectionError
 
 from hue_beatsync.server.defaults import DefaultsStore
 from hue_beatsync.server.discovery import Discovery, DiscoveryUnavailable
@@ -179,7 +178,7 @@ def test_start_requires_an_area(api: Api) -> None:
         SyncAlreadyRunning("already running"),
         ValueError("invalid mode"),
         RuntimeError("bridge rejected stream"),
-        ConnectError("bridge offline"),
+        BridgeConnectionError("bridge offline"),
         AmbiguousResourceError("two areas are named 'Zimmer'"),
     ],
 )

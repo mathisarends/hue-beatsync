@@ -1,6 +1,5 @@
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, HTTPException
-from httpx2 import HTTPError
 from hueify.errors import HueifyError
 
 from .defaults import DefaultsStore
@@ -57,7 +56,7 @@ async def start(
         )
     try:
         await manager.start(resolved)
-    except (ValueError, RuntimeError, HueifyError, HTTPError) as error:
+    except (ValueError, RuntimeError, HueifyError) as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     return StatusResponse(running=manager.running, area=manager.area)
 

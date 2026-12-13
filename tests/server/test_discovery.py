@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-import httpx2
 import pytest
+from hueify.errors import BridgeConnectionError
 
 import hue_beatsync.server.discovery as discovery_module
 from hue_beatsync import AudioDevice
@@ -98,7 +98,7 @@ async def test_areas_map_bridge_data(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("error_type", [RuntimeError, httpx2.ConnectError])
+@pytest.mark.parametrize("error_type", [RuntimeError, BridgeConnectionError])
 async def test_area_backend_failures_are_normalized(
     monkeypatch: pytest.MonkeyPatch,
     error_type: type[Exception],

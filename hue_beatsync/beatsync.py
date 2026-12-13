@@ -4,7 +4,7 @@ from types import TracebackType
 from typing import Self
 from uuid import UUID
 
-from hueify import Hueify
+from hueify import Hue
 from hueify.entertainment import EntertainmentStream
 
 from .analysis import SpectralAnalyzer, band_edges
@@ -79,21 +79,20 @@ class BeatSync:
         stack = AsyncExitStack()
         try:
             stack.enter_context(fine_timer())
-            hue = await stack.enter_async_context(Hueify())
+            hue = await stack.enter_async_context(Hue())
             try:
                 area_id = UUID(self.area_name)
             except ValueError:
-                area = await hue.entertainment.find_by_name(self.area_name)
+                area = await hue.entertainment.by_name(self.area_name)
             else:
-                area = await hue.entertainment.get_one(area_id)
-            if area.is_streaming:
+                area = hue.entertainment.by_id(area_id)
+            configuration = await area.read()
+            if configuration.is_streaming:
                 raise RuntimeError(
                     f"Entertainment area {self.area_name!r} is already streaming"
                 )
 
-            self.stream = await stack.enter_async_context(
-                hue.entertainment.stream(area, rate=self.rate)
-            )
+            self.stream = await stack.enter_async_context(area.stream(rate=self.rate))
             self.visual = create_visual(
                 self.mode,
                 channel_positions(self.stream.channels),
