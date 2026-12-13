@@ -1,7 +1,11 @@
 from dataclasses import dataclass, replace
 
-from hueify import Hueify
-from hueify.models import EntertainmentConfiguration
+from hueify import Hue
+from hueify.clip.models import (
+    EntertainmentConfiguration,
+    EntertainmentConfigurationUpdate,
+    StreamAction,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,10 +26,10 @@ class AreaNotFoundError(ValueError):
 
 
 async def list_areas() -> list[EntertainmentArea]:
-    async with Hueify() as hue:
-        response = await hue.entertainment.list()
+    async with Hue() as hue:
+        configurations = await hue.entertainment.read_all()
     return sorted(
-        (_area(configuration) for configuration in response.data),
+        (_area(configuration) for configuration in configurations),
         key=lambda area: (area.name.casefold(), area.name),
     )
 
@@ -36,12 +40,14 @@ async def stop_area(  # smelt: ignore[VIS009] -- Public bridge recovery API.
     if not wanted.strip():
         raise ValueError("area must not be empty")
 
-    async with Hueify() as hue:
-        response = await hue.entertainment.list()
-        areas = [_area(configuration) for configuration in response.data]
+    async with Hue() as hue:
+        configurations = await hue.entertainment.read_all()
+        areas = [_area(configuration) for configuration in configurations]
         area = _find_area(wanted, areas)
         if area.active:
-            await hue.entertainment.stop(area.id)
+            stop = EntertainmentConfigurationUpdate(action=StreamAction.STOP)
+            response = await hue.clip.entertainment.update(area.id, stop)
+            response.raise_for_errors()
     return replace(area, active=False)
 
 

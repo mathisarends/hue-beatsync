@@ -4,7 +4,6 @@ import math
 import sys
 from collections.abc import Sequence
 
-from httpx2 import HTTPError
 from hueify.errors import HueifyError
 
 from . import BeatSync, input_devices, visual_names
@@ -23,7 +22,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         asyncio.run(_run(args))
     except KeyboardInterrupt:
         return 130
-    except (HueifyError, HTTPError, OSError, RuntimeError, ValueError) as error:
+    except (HueifyError, OSError, RuntimeError, ValueError) as error:
         print(f"hue-beatsync: {error}", file=sys.stderr)
         return 1
     return 0

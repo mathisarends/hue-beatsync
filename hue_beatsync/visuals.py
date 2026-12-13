@@ -3,9 +3,9 @@ import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from hueify.clip.models import EntertainmentChannel
 from hueify.color import RGB
 from hueify.entertainment import Frame, Tick
-from hueify.models import EntertainmentChannel
 
 from .analysis import BAND_NAMES, AudioFeatures, SpectralAnalyzer
 from .smoothing import Envelope

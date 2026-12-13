@@ -2,26 +2,37 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
+from hueify.clip.models import (
+    EntertainmentConfigurationUpdate,
+    HueApiError,
+    HueApiResponse,
+    ResourceIdentifier,
+    StreamAction,
+)
+from hueify.errors import BridgeError
 
 from hue_beatsync import areas
 from hue_beatsync.areas import AreaNotFoundError, EntertainmentArea
 
 
 class Entertainment:
-    def __init__(self, configurations):
+    def __init__(self, configurations, errors=()):
         self.configurations = configurations
-        self.stopped = []
+        self.errors = list(errors)
+        self.updates = []
 
-    async def list(self):
-        return SimpleNamespace(data=self.configurations)
+    async def read_all(self):
+        return self.configurations
 
-    async def stop(self, area_id):
-        self.stopped.append(area_id)
+    async def update(self, area_id, data):
+        self.updates.append((area_id, data))
+        return HueApiResponse[ResourceIdentifier](errors=self.errors, data=[])
 
 
 class Hue:
     def __init__(self, entertainment):
         self.entertainment = entertainment
+        self.clip = SimpleNamespace(entertainment=entertainment)
 
     async def __aenter__(self):
         return self
@@ -43,7 +54,7 @@ async def test_list_areas_returns_stable_product_models(monkeypatch):
     entertainment = Entertainment(
         [configuration("Studio", active=True), configuration("Music", channels=4)]
     )
-    monkeypatch.setattr(areas, "Hueify", lambda: Hue(entertainment))
+    monkeypatch.setattr(areas, "Hue", lambda: Hue(entertainment))
 
     result = await areas.list_areas()
 
@@ -56,26 +67,42 @@ async def test_list_areas_returns_stable_product_models(monkeypatch):
 async def test_stop_area_releases_active_area(monkeypatch):
     configuration_ = configuration("Studio", active=True)
     entertainment = Entertainment([configuration_])
-    monkeypatch.setattr(areas, "Hueify", lambda: Hue(entertainment))
+    monkeypatch.setattr(areas, "Hue", lambda: Hue(entertainment))
 
     stopped = await areas.stop_area("studio")
 
     assert stopped.active is False
-    assert entertainment.stopped == [str(configuration_.id)]
+    assert entertainment.updates == [
+        (
+            str(configuration_.id),
+            EntertainmentConfigurationUpdate(action=StreamAction.STOP),
+        )
+    ]
+
+
+async def test_stop_area_reports_a_stop_the_bridge_rejected(monkeypatch):
+    entertainment = Entertainment(
+        [configuration("Studio", active=True)],
+        errors=[HueApiError(description="not the active streamer")],
+    )
+    monkeypatch.setattr(areas, "Hue", lambda: Hue(entertainment))
+
+    with pytest.raises(BridgeError, match="not the active streamer"):
+        await areas.stop_area("Studio")
 
 
 async def test_stop_area_is_idempotent(monkeypatch):
     entertainment = Entertainment([configuration("Studio")])
-    monkeypatch.setattr(areas, "Hueify", lambda: Hue(entertainment))
+    monkeypatch.setattr(areas, "Hue", lambda: Hue(entertainment))
 
     await areas.stop_area("Studio")
 
-    assert entertainment.stopped == []
+    assert entertainment.updates == []
 
 
 async def test_unknown_area_lists_available_names(monkeypatch):
     entertainment = Entertainment([configuration("Studio"), configuration("Music")])
-    monkeypatch.setattr(areas, "Hueify", lambda: Hue(entertainment))
+    monkeypatch.setattr(areas, "Hue", lambda: Hue(entertainment))
 
     with pytest.raises(AreaNotFoundError) as caught:
         await areas.stop_area("Kitchen")

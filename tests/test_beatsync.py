@@ -38,25 +38,33 @@ class Stream:
         self.visual = visual
 
 
-class Entertainment:
-    def __init__(self, area):
-        self.area = area
-        self.opened = None
+class Area:
+    def __init__(self, *, is_streaming=False):
+        self.id = UUID("120832f1-f239-4e16-a722-d41279dffb13")
+        self.name = "Music"
+        self.is_streaming = is_streaming
         self.rate = None
         self.stream_instance = Stream()
 
-    async def find_by_name(self, name):
+    async def read(self):
+        return SimpleNamespace(is_streaming=self.is_streaming)
+
+    def stream(self, *, rate):
+        self.rate = rate
+        return self.stream_instance
+
+
+class Entertainment:
+    def __init__(self, area):
+        self.area = area
+
+    async def by_name(self, name):
         assert name == self.area.name
         return self.area
 
-    async def get_one(self, area_id):
+    def by_id(self, area_id):
         assert area_id == self.area.id
         return self.area
-
-    def stream(self, area, rate):
-        self.opened = area
-        self.rate = rate
-        return self.stream_instance
 
 
 class Hue:
@@ -79,20 +87,15 @@ def device():
 
 @pytest.fixture
 def area():
-    return SimpleNamespace(
-        name="Music",
-        id=UUID("120832f1-f239-4e16-a722-d41279dffb13"),
-        is_streaming=False,
-    )
+    return Area()
 
 
 @pytest.mark.parametrize("area_field", ["name", "id"])
 async def test_context_connects_capture_analysis_visual_and_stream(
     monkeypatch, device, area, area_field
 ):
-    entertainment = Entertainment(area)
-    hue = Hue(entertainment)
-    monkeypatch.setattr(beatsync, "Hueify", lambda: hue)
+    hue = Hue(Entertainment(area))
+    monkeypatch.setattr(beatsync, "Hue", lambda: hue)
     sync = BeatSync(
         str(getattr(area, area_field)),
         device=device,
@@ -107,41 +110,38 @@ async def test_context_connects_capture_analysis_visual_and_stream(
     async with sync:
         assert hue.open is True
         assert capture.started is True
-        assert entertainment.stream_instance.open is True
+        assert area.stream_instance.open is True
         await sync.run()
         frame = create_autospec(Frame, instance=True)
         sync.visual.render(frame, SimpleNamespace(delta=0.02))
         assert frame.set.call_args.kwargs["brightness_fraction"] == pytest.approx(0.35)
 
-    assert sync.stream is entertainment.stream_instance
-    assert sync.visual is entertainment.stream_instance.visual
-    assert entertainment.opened is area
-    assert entertainment.rate == 40
+    assert sync.stream is area.stream_instance
+    assert sync.visual is area.stream_instance.visual
+    assert area.rate == 40
     assert hue.open is False
     assert capture.started is False
-    assert entertainment.stream_instance.open is False
+    assert area.stream_instance.open is False
 
 
 async def test_context_rejects_an_area_owned_by_another_application(
     monkeypatch, device
 ):
-    area = SimpleNamespace(name="Music", is_streaming=True)
-    entertainment = Entertainment(area)
-    hue = Hue(entertainment)
-    monkeypatch.setattr(beatsync, "Hueify", lambda: hue)
+    area = Area(is_streaming=True)
+    hue = Hue(Entertainment(area))
+    monkeypatch.setattr(beatsync, "Hue", lambda: hue)
     sync = BeatSync("Music", device=device)
 
     with pytest.raises(RuntimeError, match="already streaming"):
         async with sync:
             pass
 
-    assert entertainment.opened is None
+    assert area.rate is None
     assert hue.open is False
 
 
 async def test_run_propagates_capture_callback_failure(monkeypatch, device, area):
-    entertainment = Entertainment(area)
-    monkeypatch.setattr(beatsync, "Hueify", lambda: Hue(entertainment))
+    monkeypatch.setattr(beatsync, "Hue", lambda: Hue(Entertainment(area)))
     sync = BeatSync("Music", device=device)
     failure = ValueError("analysis failed")
     sync.capture = Capture(failure)
@@ -150,7 +150,7 @@ async def test_run_propagates_capture_callback_failure(monkeypatch, device, area
         async with sync:
             await sync.run()
 
-    assert entertainment.stream_instance.open is False
+    assert area.stream_instance.open is False
 
 
 async def test_run_rejects_negative_duration(device):
