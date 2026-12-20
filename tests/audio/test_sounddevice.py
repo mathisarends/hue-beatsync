@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from hue_beatsync import AudioInputError, InvalidSettingError
 from hue_beatsync.audio import (
     AudioCapture,
     AudioDevice,
@@ -72,7 +73,7 @@ def test_resolve_device_by_index_name_and_default(monkeypatch, devices):
 def test_resolve_device_reports_available_inputs(monkeypatch, devices):
     monkeypatch.setattr(sounddevice, "input_devices", lambda: devices)
 
-    with pytest.raises(RuntimeError, match="Built-in Microphone"):
+    with pytest.raises(AudioInputError, match="Built-in Microphone"):
         sounddevice.resolve_device("missing")
 
 
@@ -102,17 +103,17 @@ def test_capture_reports_listener_failure(devices, input_streams):
 
 
 def test_capture_rejects_non_positive_block_size(devices):
-    with pytest.raises(ValueError, match="block_size"):
+    with pytest.raises(InvalidSettingError, match="block_size"):
         SoundDeviceCapture(devices[0], lambda *_: None, block_size=0)
 
 
 def test_capture_rejects_non_positive_gain(devices):
-    with pytest.raises(ValueError, match="gain"):
+    with pytest.raises(InvalidSettingError, match="gain"):
         SoundDeviceCapture(devices[0], lambda *_: None, gain=0.0)
 
 
 def test_exclusive_mode_requires_a_wasapi_device(devices):
-    with pytest.raises(ValueError, match="WASAPI"):
+    with pytest.raises(InvalidSettingError, match="WASAPI"):
         SoundDeviceCapture(devices[1], lambda *_: None, exclusive=True)
 
     wasapi_device = devices[0]
@@ -150,5 +151,5 @@ def test_missing_optional_dependency_has_install_hint(monkeypatch):
         sounddevice, "import_module", lambda _name: (_ for _ in ()).throw(missing)
     )
 
-    with pytest.raises(RuntimeError, match=r"hue-beatsync\[sounddevice\]"):
+    with pytest.raises(AudioInputError, match=r"hue-beatsync\[sounddevice\]"):
         sounddevice.input_devices()

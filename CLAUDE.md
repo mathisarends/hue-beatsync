@@ -34,3 +34,10 @@ from .sounddevice import SoundDeviceCapture
 # no
 from hue_beatsync.audio.sounddevice import SoundDeviceCapture
 ```
+
+Elsewhere, use one leading dot within the current package and absolute imports
+to reach outside it. Never import through `..`.
+
+## Everything else
+
+Follow [AGENTS.md](AGENTS.md).

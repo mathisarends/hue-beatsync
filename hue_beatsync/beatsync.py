@@ -13,22 +13,19 @@ from .audio import (
     SoundDeviceCapture,
     resolve_device,
 )
+from .errors import AreaBusyError, InvalidSettingError, SyncStateError
+from .options import AnalysisOptions, VisualOptions
 from .timing import fine_timer
 from .visuals import Visual, channel_positions, create_visual
 
 _DEFAULT_MODE = "pulse"
 _DEFAULT_RATE = 50
-_DEFAULT_SENSITIVITY = 1.2
-_DEFAULT_GAMMA = 1.0
-_DEFAULT_FLOOR = 0.12
-_DEFAULT_LEAD = 0.1
-_DEFAULT_MAX_FREQUENCY = 14_000.0
+_DEFAULT_ANALYSIS_OPTIONS = AnalysisOptions()
+_DEFAULT_VISUAL_OPTIONS = VisualOptions(floor=0.12)
 _FAILURE_POLL_INTERVAL_SECONDS = 0.05
 
 
 class BeatSync:
-    """Stream a sounddevice input to a Hue entertainment area."""
-
     def __init__(
         self,
         area_name: str,
@@ -36,37 +33,27 @@ class BeatSync:
         device: int | str | AudioDevice | None = None,
         mode: str = _DEFAULT_MODE,
         rate: int = _DEFAULT_RATE,
-        brightness: float = 100.0,
-        intensity: float = 100.0,
-        sensitivity: float = _DEFAULT_SENSITIVITY,
-        gamma: float = _DEFAULT_GAMMA,
-        floor: float = _DEFAULT_FLOOR,
-        lead: float = _DEFAULT_LEAD,
-        max_frequency: float = _DEFAULT_MAX_FREQUENCY,
         exclusive: bool = False,
         gain: float = 1.0,
+        analysis_options: AnalysisOptions = _DEFAULT_ANALYSIS_OPTIONS,
+        visual_options: VisualOptions = _DEFAULT_VISUAL_OPTIONS,
     ) -> None:
-        if not area_name.strip():
-            raise ValueError("area_name must not be empty")
+        _validate_area_name(area_name)
         self.area_name = area_name
         self.device = (
             device if isinstance(device, AudioDevice) else resolve_device(device)
         )
         self.mode = mode
         self.rate = rate
-        self.brightness = brightness
-        self.intensity = intensity
+        self.visual_options = visual_options
         self.analyzer = SpectralAnalyzer(
             self.device.samplerate,
-            sensitivity=sensitivity,
-            edges=band_edges(max_frequency),
+            sensitivity=analysis_options.sensitivity,
+            edges=band_edges(analysis_options.max_frequency),
         )
         self.capture = SoundDeviceCapture(
             self.device, self.analyzer.feed, exclusive=exclusive, gain=gain
         )
-        self.gamma = gamma
-        self.floor = floor
-        self.lead = lead
         self.stream: EntertainmentStream | None = None
         self.visual: Visual | None = None
         self._stack: AsyncExitStack | None = None
@@ -74,7 +61,7 @@ class BeatSync:
 
     async def __aenter__(self) -> Self:
         if self._stack is not None:
-            raise RuntimeError("BeatSync is already open")
+            raise SyncStateError("BeatSync is already open")
 
         stack = AsyncExitStack()
         try:
@@ -88,7 +75,7 @@ class BeatSync:
                 area = hue.entertainment.by_id(area_id)
             configuration = await area.read()
             if configuration.is_streaming:
-                raise RuntimeError(
+                raise AreaBusyError(
                     f"Entertainment area {self.area_name!r} is already streaming"
                 )
 
@@ -97,11 +84,7 @@ class BeatSync:
                 self.mode,
                 channel_positions(self.stream.channels),
                 self.analyzer,
-                brightness=self.brightness,
-                intensity=self.intensity,
-                gamma=self.gamma,
-                floor=self.floor,
-                lead=self.lead,
+                options=self.visual_options,
             )
             stack.enter_context(self.capture)
         except BaseException:
@@ -124,13 +107,12 @@ class BeatSync:
         return await stack.__aexit__(exc_type, exc_val, exc_tb)
 
     async def run(self, seconds: float | None = None) -> None:
-        """Run until cancelled, the stream stops, or ``seconds`` elapse."""
         if self._running:
-            raise RuntimeError("BeatSync is already running")
+            raise SyncStateError("BeatSync is already running")
         if seconds is not None and seconds < 0:
-            raise ValueError("seconds must not be negative")
+            raise InvalidSettingError("seconds must not be negative")
         if self._stack is None or self.stream is None or self.visual is None:
-            raise RuntimeError("use 'async with BeatSync(...)' before calling run()")
+            raise SyncStateError("use 'async with BeatSync(...)' before calling run()")
 
         self._running = True
         try:
@@ -166,3 +148,8 @@ class BeatSync:
         while self.capture.failure is None:
             await asyncio.sleep(_FAILURE_POLL_INTERVAL_SECONDS)
         return self.capture.failure
+
+
+def _validate_area_name(area_name: str) -> None:
+    if not area_name.strip():
+        raise InvalidSettingError("area_name must not be empty")

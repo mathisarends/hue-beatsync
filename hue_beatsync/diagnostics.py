@@ -5,12 +5,13 @@ from dataclasses import dataclass
 
 from .analysis import AudioFeatures, SpectralAnalyzer
 from .audio import AudioDevice, SoundDeviceCapture, resolve_device
+from .errors import InvalidSettingError
 
 
 @dataclass(frozen=True, slots=True)
 class AudioDiagnostic:
     device: AudioDevice
-    duration: float  # smelt: ignore[MOD010] -- Public report field measured in seconds.
+    duration_seconds: float
     audio_detected: bool
     beats: int
     bpm: float | None
@@ -22,20 +23,19 @@ class AudioDiagnostic:
     levels: tuple[float, ...]
 
 
-async def diagnose_audio(  # smelt: ignore[VIS009] -- Public microphone diagnostics API.
+async def diagnose_audio(
     device: int | str | AudioDevice | None = None,
     *,
-    duration: float = 5.0,  # smelt: ignore[MOD010] -- Public argument in seconds.
-    interval: float = 0.1,
+    duration_seconds: float = 5.0,
+    interval_seconds: float = 0.1,
     exclusive: bool = False,
     gain: float = 1.0,
     listener: Callable[[float, AudioFeatures], None] | None = None,
 ) -> AudioDiagnostic:
-    """Sample an audio input for a duration and interval given in seconds."""
-    if duration <= 0.0:
-        raise ValueError("duration must be positive")
-    if interval <= 0.0:
-        raise ValueError("interval must be positive")
+    if duration_seconds <= 0.0:
+        raise InvalidSettingError("duration_seconds must be positive")
+    if interval_seconds <= 0.0:
+        raise InvalidSettingError("interval_seconds must be positive")
 
     resolved = device if isinstance(device, AudioDevice) else resolve_device(device)
     analyzer = SpectralAnalyzer(resolved.samplerate)
@@ -47,8 +47,8 @@ async def diagnose_audio(  # smelt: ignore[VIS009] -- Public microphone diagnost
     initial_beats = analyzer.features.beats
 
     with capture:
-        while elapsed < duration:
-            step = min(interval, duration - elapsed)
+        while elapsed < duration_seconds:
+            step = min(interval_seconds, duration_seconds - elapsed)
             await asyncio.sleep(step)
             elapsed += step
             if capture.failure is not None:
@@ -58,13 +58,20 @@ async def diagnose_audio(  # smelt: ignore[VIS009] -- Public microphone diagnost
             if listener is not None:
                 listener(elapsed, features)
 
-    return _summarize(resolved, duration, capture, initial_beats, samples)
+    return _summarize(
+        resolved,
+        duration_seconds,
+        capture,
+        initial_beats=initial_beats,
+        samples=samples,
+    )
 
 
 def _summarize(
     device: AudioDevice,
     duration_seconds: float,
     capture: SoundDeviceCapture,
+    *,
     initial_beats: int,
     samples: list[AudioFeatures],
 ) -> AudioDiagnostic:
@@ -80,7 +87,7 @@ def _summarize(
     max_percussiveness = max(sample.percussiveness for sample in samples)
     return AudioDiagnostic(
         device=device,
-        duration=duration_seconds,
+        duration_seconds=duration_seconds,
         audio_detected=audio_detected,
         beats=max(latest.beats - initial_beats, 0),
         bpm=statistics.median(bpms) if bpms else None,

@@ -6,10 +6,12 @@ from hueify.entertainment import Frame
 
 from hue_beatsync import (
     AudioFeatures,
+    InvalidSettingError,
     Pulse,
     SpectralAnalyzer,
     Spectrum,
     Sweep,
+    VisualOptions,
     channel_positions,
     create_visual,
     visual_names,
@@ -34,7 +36,7 @@ def test_visual_names_are_stable():
 
 
 def test_create_visual_rejects_unknown_name(analyzer):
-    with pytest.raises(ValueError, match="unknown visual"):
+    with pytest.raises(InvalidSettingError, match="unknown visual"):
         create_visual("missing", {1: 0.0}, analyzer)
 
 
@@ -54,15 +56,14 @@ def features(**overrides):
 
 
 def run(visual, analyzer, snapshot, seconds=1.0, delta=0.02):
-    frame = fake_frame()
+    frame = frame_with_hueify_signatures()
     analyzer._features = snapshot
     for _ in range(round(seconds / delta)):
         visual.render(frame, SimpleNamespace(delta=delta))
     return frame
 
 
-def fake_frame():
-    # Spec'd against the real Frame, so a call hueify no longer accepts fails here.
+def frame_with_hueify_signatures():
     return create_autospec(Frame, instance=True)
 
 
@@ -78,7 +79,7 @@ def colors(frame):
 def test_visual_renders_each_channel(name, analyzer):
     visual = create_visual(name, {1: -1.0, 2: 1.0}, analyzer)
     analyzer._features = features()
-    frame = fake_frame()
+    frame = frame_with_hueify_signatures()
 
     visual.render(frame, SimpleNamespace(delta=0.02))
 
@@ -91,8 +92,13 @@ def test_brightness_scales_every_frame_without_changing_colors(
     name, brightness, analyzer
 ):
     positions = {1: -1.0, 2: 1.0}
-    full = create_visual(name, positions, analyzer, intensity=65)
-    dim = create_visual(name, positions, analyzer, intensity=65, brightness=brightness)
+    full = create_visual(name, positions, analyzer, options=VisualOptions(intensity=65))
+    dim = create_visual(
+        name,
+        positions,
+        analyzer,
+        options=VisualOptions(intensity=65, brightness=brightness),
+    )
     snapshot = features()
 
     reference = run(full, analyzer, snapshot)
@@ -109,11 +115,16 @@ def test_intensity_sets_modulation_depth_at_the_selected_brightness(name, analyz
     positions = {1: -1.0, 2: 1.0}
     cap = 0.8
     visuals = [
-        create_visual(name, positions, analyzer, brightness=80, intensity=intensity)
+        create_visual(
+            name,
+            positions,
+            analyzer,
+            options=VisualOptions(brightness=80, intensity=intensity),
+        )
         for intensity in (0, 25, 100)
     ]
     quiet = features(beats=0, levels=(0.0,) * 5, energy=0, centroid=0, silent=True)
-    steady, subtle, full = [fake_frame() for _ in visuals]
+    steady, subtle, full = [frame_with_hueify_signatures() for _ in visuals]
     for visual, frame in zip(visuals, (steady, subtle, full), strict=True):
         for snapshot in (quiet, features()):
             analyzer._features = snapshot
@@ -130,14 +141,14 @@ def test_intensity_sets_modulation_depth_at_the_selected_brightness(name, analyz
 
 @pytest.mark.parametrize("setting", ["brightness", "intensity"])
 @pytest.mark.parametrize("value", [-0.01, 100.01, float("nan")])
-def test_visual_rejects_invalid_percentages(analyzer, setting, value):
-    with pytest.raises(ValueError, match=setting):
-        create_visual("pulse", {1: 0.0}, analyzer, **{setting: value})
+def test_visual_options_reject_invalid_percentages(setting, value):
+    with pytest.raises(InvalidSettingError, match=setting):
+        VisualOptions(**{setting: value})
 
 
 @pytest.mark.parametrize("name", visual_names())
 def test_quiet_audio_still_reaches_the_visible_range(name, analyzer):
-    visual = create_visual(name, {1: 0.0}, analyzer, floor=0.2)
+    visual = create_visual(name, {1: 0.0}, analyzer, options=VisualOptions(floor=0.2))
 
     quiet = features(levels=(0.02,) * 5, energy=0.02, percussiveness=0.0)
 
@@ -148,7 +159,7 @@ def test_quiet_audio_still_reaches_the_visible_range(name, analyzer):
 
 @pytest.mark.parametrize("name", visual_names())
 def test_silence_settles_to_a_dim_visible_glow(name, analyzer):
-    visual = create_visual(name, {1: 0.0}, analyzer, floor=0.2)
+    visual = create_visual(name, {1: 0.0}, analyzer, options=VisualOptions(floor=0.2))
     run(visual, analyzer, features())
     silent = features(levels=(0.0,) * 5, energy=0.0, silent=True, percussiveness=0.0)
 
@@ -180,7 +191,9 @@ def test_fast_beats_do_not_retarget_an_unfinished_hue_transition(analyzer):
 
 
 def test_pulse_flashes_at_full_strength_in_the_beat_frame(analyzer):
-    visual = create_visual("pulse", {1: 0.0}, analyzer, floor=0.0)
+    visual = create_visual(
+        "pulse", {1: 0.0}, analyzer, options=VisualOptions(floor=0.0)
+    )
     quiet = features(levels=(0.0,) * 5, energy=0.0, beats=0)
     run(visual, analyzer, quiet, seconds=1.0)
 
@@ -210,7 +223,9 @@ def test_pulse_cuts_to_the_next_hue_on_a_beat_that_hits(analyzer):
 @pytest.mark.parametrize("name", visual_names())
 def test_percussive_material_goes_darker_between_hits_than_ambient(name, analyzer):
     def resting_brightness(percussiveness):
-        visual = create_visual(name, {1: 0.0}, analyzer, floor=0.2)
+        visual = create_visual(
+            name, {1: 0.0}, analyzer, options=VisualOptions(floor=0.2)
+        )
         between_hits = features(
             levels=(0.0,) * 5, energy=0.0, beats=0, percussiveness=percussiveness
         )
@@ -220,8 +235,9 @@ def test_percussive_material_goes_darker_between_hits_than_ambient(name, analyze
 
 
 def test_pulse_pumps_a_steady_kick_against_a_sustained_bassline(analyzer):
-    """The bassline keeps the bass band full; the kick still has to show."""
-    visual = create_visual("pulse", {1: 0.0}, analyzer, floor=0.18)
+    visual = create_visual(
+        "pulse", {1: 0.0}, analyzer, options=VisualOptions(floor=0.18)
+    )
     bassline = (0.4, 1.0, 0.5, 0.3, 0.2)
     measured = []
     for beat in range(1, 9):
@@ -237,12 +253,12 @@ def test_pulse_pumps_a_steady_kick_against_a_sustained_bassline(analyzer):
 
 
 def test_crowded_beats_flash_weaker_than_spaced_ones(analyzer):
-    """Sixteenth note filler must ripple, where a half second kick punches."""
-
     quiet = features(levels=(0.0,) * 5, energy=0.0)
 
     def peak_at(gap_seconds):
-        visual = create_visual("pulse", {1: 0.0}, analyzer, floor=0.0)
+        visual = create_visual(
+            "pulse", {1: 0.0}, analyzer, options=VisualOptions(floor=0.0)
+        )
         run(visual, analyzer, quiet, seconds=2.0)
         steps = max(round(gap_seconds / 0.02), 1)
         beat = 0
@@ -255,17 +271,17 @@ def test_crowded_beats_flash_weaker_than_spaced_ones(analyzer):
                 visual.render(frame, SimpleNamespace(delta=0.02))
 
         for _ in range(5):
-            cycle(fake_frame())
-        measured = fake_frame()
+            cycle(frame_with_hueify_signatures())
+        measured = frame_with_hueify_signatures()
         cycle(measured)
         return max(brightnesses(measured))
 
     assert peak_at(0.5) > peak_at(0.12) * 1.5
 
 
-def test_visual_rejects_a_floor_outside_the_range(analyzer):
-    with pytest.raises(ValueError, match="floor"):
-        Pulse({1: 0.0}, analyzer, floor=1.0)
+def test_visual_options_reject_a_floor_outside_the_range():
+    with pytest.raises(InvalidSettingError, match="floor"):
+        VisualOptions(floor=1.0)
 
 
 def test_channel_positions_uses_entertainment_geometry():
@@ -279,13 +295,13 @@ def test_channel_positions_uses_entertainment_geometry():
 
 @pytest.mark.parametrize("positions, gamma", [({}, 1.0), ({1: 0.0}, 0.0)])
 def test_visual_rejects_invalid_configuration(positions, gamma, analyzer):
-    with pytest.raises(ValueError):
-        Pulse(positions, analyzer, gamma=gamma)
+    with pytest.raises(InvalidSettingError):
+        Pulse(positions, analyzer, VisualOptions(gamma=gamma))
 
 
 @pytest.mark.parametrize("travel, width", [(0.0, 0.25), (0.7, 0.0)])
 def test_sweep_rejects_invalid_motion(travel, width, analyzer):
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidSettingError):
         Sweep({1: 0.0}, analyzer, travel=travel, width=width)
 
 
@@ -310,8 +326,9 @@ def predicted(due, **overrides):
 
 
 def warmed_up(analyzer, **options):
-    """A pulse that has faded in, with no beat due for a long while."""
-    visual = create_visual("pulse", {1: 0.0}, analyzer, floor=0.0, **options)
+    visual = create_visual(
+        "pulse", {1: 0.0}, analyzer, options=VisualOptions(floor=0.0, **options)
+    )
     run(visual, analyzer, predicted(100.0), seconds=2.0)
     return visual
 
@@ -355,6 +372,6 @@ def test_detected_beats_do_not_fire_while_beats_are_predicted(clocked, clock):
     assert not flashed(visual, clocked, clock, predicted(10.0, beats=1), at=9.0)
 
 
-def test_visual_rejects_a_negative_lead(analyzer):
-    with pytest.raises(ValueError, match="lead"):
-        Pulse({1: 0.0}, analyzer, lead=-0.1)
+def test_visual_options_reject_a_negative_lead():
+    with pytest.raises(InvalidSettingError, match="lead"):
+        VisualOptions(lead=-0.1)

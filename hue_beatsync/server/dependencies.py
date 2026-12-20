@@ -22,9 +22,8 @@ class ManagerProvider(Provider):
                 await manager.stop()
 
     @provide
-    def defaults_store(  # smelt: ignore[FWK002] -- Use the default path without DI.
-        self,
-    ) -> DefaultsStore:
+    # smelt: ignore-next[dishka/redundant-provider] -- Dishka cannot inject the path.
+    def defaults_store(self) -> DefaultsStore:
         return YmlDefaultsStore()
 
 

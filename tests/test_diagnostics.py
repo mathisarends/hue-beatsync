@@ -1,6 +1,10 @@
+import sys
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 
-from hue_beatsync import AudioDevice, AudioFeatures, diagnostics
+from hue_beatsync import AudioDevice, AudioFeatures, InvalidSettingError, diagnostics
 
 SILENT = AudioFeatures((0.0,) * 5, 0.0, 0.5, 4, 0.0, 0.0, None, 0.0, True)
 ACTIVE = AudioFeatures(
@@ -22,30 +26,50 @@ class Analyzer:
         pass
 
 
-class Capture:
-    failure = None
-    dropouts = 1
+class OverflowingInputStream:
     latency = 0.012
 
-    def __init__(self, _device, _listener, **_settings):
+    def __init__(self, *, callback, **_options):
+        self._callback = callback
+
+    def start(self):
+        block = np.zeros((1, 2), dtype=np.float32)
+        self._callback(block, len(block), None, SimpleNamespace(input_overflow=True))
+
+    def stop(self):
         pass
 
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_args):
+    def close(self):
         pass
 
 
-async def test_audio_diagnostic_is_finite_and_summarizes_features(monkeypatch):
-    device = AudioDevice(2, "Loopback", 48_000, 2, "WASAPI")
-    monkeypatch.setattr(diagnostics, "resolve_device", lambda _wanted: device)
+@pytest.fixture
+def loopback_backend(monkeypatch):
+    loopback = {
+        "name": "Loopback",
+        "default_samplerate": 48_000,
+        "max_input_channels": 2,
+        "hostapi": 0,
+    }
+    backend = SimpleNamespace(
+        InputStream=OverflowingInputStream,
+        default=SimpleNamespace(device=(0, None)),
+        query_devices=lambda: [loopback],
+        query_hostapis=lambda: [{"name": "WASAPI"}],
+    )
+    monkeypatch.setitem(sys.modules, "sounddevice", backend)
+
+
+async def test_audio_diagnostic_is_finite_and_summarizes_features(
+    monkeypatch, loopback_backend
+):
     monkeypatch.setattr(diagnostics, "SpectralAnalyzer", Analyzer)
-    monkeypatch.setattr(diagnostics, "SoundDeviceCapture", Capture)
 
-    result = await diagnostics.diagnose_audio(duration=0.002, interval=0.001)
+    result = await diagnostics.diagnose_audio(
+        duration_seconds=0.002, interval_seconds=0.001
+    )
 
-    assert result.device is device
+    assert result.device == AudioDevice(0, "Loopback", 48_000, 2, "WASAPI")
     assert result.audio_detected is True
     assert result.beats == 2
     assert result.bpm == 120.0
@@ -53,7 +77,7 @@ async def test_audio_diagnostic_is_finite_and_summarizes_features(monkeypatch):
     assert result.levels == ACTIVE.levels
 
 
-@pytest.mark.parametrize("duration", [0.0, -1.0])
-async def test_audio_diagnostic_rejects_non_positive_duration(duration):
-    with pytest.raises(ValueError, match="duration"):
-        await diagnostics.diagnose_audio(duration=duration)
+@pytest.mark.parametrize("duration_seconds", [0.0, -1.0])
+async def test_audio_diagnostic_rejects_non_positive_duration(duration_seconds):
+    with pytest.raises(InvalidSettingError, match="duration_seconds"):
+        await diagnostics.diagnose_audio(duration_seconds=duration_seconds)

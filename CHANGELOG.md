@@ -1,0 +1,97 @@
+# Changelog
+
+## Unreleased
+
+### Breaking
+
+`BeatSync` takes its analysis and visual settings as two objects:
+
+```python
+# before
+BeatSync("Studio", sensitivity=1.5, max_frequency=1600, floor=0.12, brightness=80)
+
+# after
+BeatSync(
+    "Studio",
+    analysis_options=AnalysisOptions(sensitivity=1.5, max_frequency=1600),
+    visual_options=VisualOptions(floor=0.12, brightness=80),
+)
+```
+
+- `sensitivity` and `max_frequency` moved to `AnalysisOptions`.
+- `gamma`, `floor`, `lead`, `brightness` and `intensity` moved to `VisualOptions`.
+- `BeatSync` still uses `floor=0.12` when you pass no `visual_options`.
+  `VisualOptions()` itself defaults to `floor=0.18`, like the visuals always did.
+  Pass `floor=0.12` along with your other options to keep the former look.
+- The attributes `BeatSync.brightness`, `intensity`, `gamma`, `floor` and `lead`
+  are now fields of `BeatSync.visual_options`.
+- Invalid visual settings now fail when `VisualOptions` is created instead of
+  when the stream opens.
+
+`create_visual`, `Spectrum`, `Pulse` and `Sweep` take the same object:
+
+```python
+# before
+create_visual("pulse", positions, analyzer, gamma=1.2, lead=0.05)
+Pulse(positions, analyzer, 1.2, brightness=80)
+Sweep(positions, analyzer, 1.0, 0.18, 0.1, 0.7, 0.25)
+
+# after
+create_visual("pulse", positions, analyzer, options=VisualOptions(gamma=1.2, lead=0.05))
+Pulse(positions, analyzer, VisualOptions(gamma=1.2, brightness=80))
+Sweep(positions, analyzer, travel=0.7, width=0.25)
+```
+
+`Visual` is an abstract base class, and `paint` receives `beat` by keyword:
+
+```python
+# before
+def paint(self, frame, tick, features, beat): ...
+
+
+# after
+def paint(self, frame, tick, features, *, beat): ...
+```
+
+Errors share the base class `BeatSyncError` and no longer derive from
+`ValueError` or `RuntimeError`:
+
+| Before | After | Raised when |
+| --- | --- | --- |
+| `ValueError` | `InvalidSettingError` | a setting or argument is rejected |
+| `RuntimeError` | `AudioInputError` | no input matches or the `sounddevice` extra is missing |
+| `RuntimeError` | `AreaBusyError` | the area is already streaming |
+| `RuntimeError` | `SyncStateError` | a `BeatSync` is opened or run twice, or run before it is open |
+| `AreaNotFoundError(ValueError)` | `AreaNotFoundError(BeatSyncError)` | `stop_area` finds no match |
+| `SyncAlreadyRunning`, `SyncNotRunning`, `DiscoveryUnavailable` (`RuntimeError`) | same names, based on `BeatSyncError` | the server rejects a request |
+
+```python
+# before
+except (ValueError, RuntimeError): ...
+
+# after
+except BeatSyncError: ...
+```
+
+Errors that hueify raises itself are unchanged.
+
+`diagnose_audio` and its report name their unit:
+
+```python
+# before
+report = await diagnose_audio(duration=5.0, interval=0.1)
+report.duration
+
+# after
+report = await diagnose_audio(duration_seconds=5.0, interval_seconds=0.1)
+report.duration_seconds
+```
+
+`SpectralAnalyzer.bands` returns `FrequencyBand(low_hz, high_hz)` named tuples.
+Unpacking and indexing still work.
+
+### Changed
+
+- The HTTP API, the command line and the format of `beatsync.yml` are unchanged.
+- Development checks use Smelt 0.30.0 with the shared house policy, both locked as
+  development dependencies. Run them with `uv run smelt check`.

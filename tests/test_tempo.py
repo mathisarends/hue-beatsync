@@ -1,13 +1,13 @@
 import numpy as np
 import pytest
 
+from hue_beatsync import InvalidSettingError
 from hue_beatsync.tempo import BeatTracker
 
 HOP = 512 / 48_000
 
 
 def pulses(seconds, interval, start=0.2, skip=()):
-    """An onset envelope with a sharp onset every ``interval`` seconds."""
     envelope = np.zeros(round(seconds / HOP))
     for index, onset in enumerate(np.arange(start, seconds, interval)):
         if index not in skip:
@@ -24,7 +24,6 @@ def track(*envelopes):
 
 
 def time_to_next(seconds, interval, start=0.2):
-    """When the next pulse is due after ``seconds`` of the train have elapsed."""
     passed = (seconds - start) % interval
     return interval - passed
 
@@ -84,5 +83,5 @@ def test_tracker_moves_to_a_new_tempo():
 
 
 def test_tracker_rejects_a_hop_that_is_not_positive():
-    with pytest.raises(ValueError, match="hop"):
+    with pytest.raises(InvalidSettingError, match="hop"):
         BeatTracker(0.0)

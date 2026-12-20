@@ -5,6 +5,8 @@ import pytest
 
 from hue_beatsync.timing import fine_timer
 
+TIMERR_NOCANDO = 97
+
 
 class FakeWinmm:
     def __init__(self, begin_result: int = 0) -> None:
@@ -43,7 +45,7 @@ def test_fine_timer_releases_the_period_when_the_block_fails(winmm):
 
 
 def test_fine_timer_does_not_release_a_period_it_never_got(winmm):
-    winmm.begin_result = 97  # TIMERR_NOCANDO
+    winmm.begin_result = TIMERR_NOCANDO
 
     with fine_timer():
         pass

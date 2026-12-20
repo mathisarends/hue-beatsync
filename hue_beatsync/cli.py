@@ -6,7 +6,14 @@ from collections.abc import Sequence
 
 from hueify.errors import HueifyError
 
-from . import BeatSync, input_devices, visual_names
+from . import (
+    AnalysisOptions,
+    BeatSync,
+    BeatSyncError,
+    VisualOptions,
+    input_devices,
+    visual_names,
+)
 from .areas import list_areas
 
 _DEFAULT_SENSITIVITY = 1.2
@@ -22,7 +29,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         asyncio.run(_run(args))
     except KeyboardInterrupt:
         return 130
-    except (HueifyError, OSError, RuntimeError, ValueError) as error:
+    except (
+        BeatSyncError,
+        HueifyError,
+        OSError,
+        RuntimeError,
+        ValueError,
+    ) as error:
         print(f"hue-beatsync: {error}", file=sys.stderr)
         return 1
     return 0
@@ -43,15 +56,19 @@ async def _run(args: argparse.Namespace) -> None:
         device=args.device,
         mode=args.mode,
         rate=args.rate,
-        brightness=args.brightness,
-        intensity=args.intensity,
-        sensitivity=args.sensitivity,
-        gamma=args.gamma,
-        floor=args.floor,
-        lead=args.lead,
-        max_frequency=args.max_freq,
         exclusive=args.exclusive,
         gain=args.gain,
+        analysis_options=AnalysisOptions(
+            sensitivity=args.sensitivity,
+            max_frequency=args.max_freq,
+        ),
+        visual_options=VisualOptions(
+            gamma=args.gamma,
+            floor=args.floor,
+            lead=args.lead,
+            brightness=args.brightness,
+            intensity=args.intensity,
+        ),
     )
     async with sync:
         await sync.run(args.seconds)

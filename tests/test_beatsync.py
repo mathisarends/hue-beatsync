@@ -5,7 +5,15 @@ from uuid import UUID
 import pytest
 from hueify.entertainment import Frame
 
-from hue_beatsync import AudioDevice, BeatSync, beatsync
+from hue_beatsync import (
+    AreaBusyError,
+    AudioDevice,
+    BeatSync,
+    InvalidSettingError,
+    SyncStateError,
+    VisualOptions,
+    beatsync,
+)
 
 
 class Capture:
@@ -101,8 +109,7 @@ async def test_context_connects_capture_analysis_visual_and_stream(
         device=device,
         mode="spectrum",
         rate=40,
-        brightness=35,
-        intensity=0,
+        visual_options=VisualOptions(brightness=35, intensity=0),
     )
     capture = Capture()
     sync.capture = capture
@@ -132,7 +139,7 @@ async def test_context_rejects_an_area_owned_by_another_application(
     monkeypatch.setattr(beatsync, "Hue", lambda: hue)
     sync = BeatSync("Music", device=device)
 
-    with pytest.raises(RuntimeError, match="already streaming"):
+    with pytest.raises(AreaBusyError, match="already streaming"):
         async with sync:
             pass
 
@@ -156,17 +163,17 @@ async def test_run_propagates_capture_callback_failure(monkeypatch, device, area
 async def test_run_rejects_negative_duration(device):
     sync = BeatSync("Music", device=device)
 
-    with pytest.raises(ValueError, match="seconds"):
+    with pytest.raises(InvalidSettingError, match="seconds"):
         await sync.run(-1)
 
 
 async def test_run_requires_open_context(device):
     sync = BeatSync("Music", device=device)
 
-    with pytest.raises(RuntimeError, match="async with"):
+    with pytest.raises(SyncStateError, match="async with"):
         await sync.run()
 
 
 def test_area_name_must_not_be_empty(device):
-    with pytest.raises(ValueError, match="area_name"):
+    with pytest.raises(InvalidSettingError, match="area_name"):
         BeatSync("  ", device=device)

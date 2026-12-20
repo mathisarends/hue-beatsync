@@ -1,6 +1,7 @@
 from .analysis import (
     BAND_NAMES,
     AudioFeatures,
+    FrequencyBand,
     SpectralAnalyzer,
     band_edges,
 )
@@ -12,6 +13,14 @@ from .audio import (
     resolve_device,
 )
 from .beatsync import BeatSync
+from .errors import (
+    AreaBusyError,
+    AudioInputError,
+    BeatSyncError,
+    InvalidSettingError,
+    SyncStateError,
+)
+from .options import AnalysisOptions, VisualOptions
 from .visuals import (
     Pulse,
     Spectrum,
@@ -24,16 +33,24 @@ from .visuals import (
 
 __all__ = [
     "BAND_NAMES",
+    "AnalysisOptions",
+    "AreaBusyError",
     "AudioCapture",
     "AudioDevice",
     "AudioFeatures",
+    "AudioInputError",
     "BeatSync",
+    "BeatSyncError",
+    "FrequencyBand",
+    "InvalidSettingError",
     "Pulse",
     "SpectralAnalyzer",
     "Spectrum",
     "SoundDeviceCapture",
     "Sweep",
+    "SyncStateError",
     "Visual",
+    "VisualOptions",
     "band_edges",
     "channel_positions",
     "create_visual",

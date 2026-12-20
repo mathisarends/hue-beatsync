@@ -20,8 +20,9 @@ def test_cli_passes_percentages_to_beatsync(mocker, flags, brightness, intensity
 
     assert sync.call_args.args == ("Music",)
     assert sync.call_args.kwargs["device"] is None
-    assert sync.call_args.kwargs["brightness"] == brightness
-    assert sync.call_args.kwargs["intensity"] == intensity
+    options = sync.call_args.kwargs["visual_options"]
+    assert options.brightness == brightness
+    assert options.intensity == intensity
 
 
 @pytest.mark.parametrize(

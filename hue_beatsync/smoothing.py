@@ -1,5 +1,7 @@
 import math
 
+from .errors import InvalidSettingError
+
 _DEFAULT_HALF_LIFE = 6.0
 _DEFAULT_RANGE_DB = 42.0
 _QUIETEST = 1e-9
@@ -25,15 +27,6 @@ class Envelope:
 
 
 class PeakFollower:
-    """Normalize magnitudes against a decaying peak, on a decibel scale.
-
-    A plain ratio to the peak spends almost its entire range on the loudest few
-    decibels. Material 20 dB down - clearly audible, an ordinary quiet passage -
-    lands at 0.1 and the lamp it drives reads as off. Mapping the ratio onto a
-    fixed decibel window instead tracks how loud a passage actually sounds, so
-    quiet music stays visible without erasing the difference to loud music.
-    """
-
     __slots__ = ("_floor", "_half_life", "_range_db", "peak")
 
     def __init__(
@@ -42,10 +35,7 @@ class PeakFollower:
         floor: float = 1e-4,
         range_db: float = _DEFAULT_RANGE_DB,
     ) -> None:
-        if half_life <= 0.0:
-            raise ValueError("half_life must be positive")
-        if range_db <= 0.0:
-            raise ValueError("range_db must be positive")
+        _validate_decibel_scale(half_life, range_db)
         self._half_life = half_life
         self._floor = floor
         self._range_db = range_db
@@ -58,6 +48,13 @@ class PeakFollower:
             return 0.0
         decibels = 20.0 * math.log10(max(value / self.peak, _QUIETEST))
         return min(max(1.0 + decibels / self._range_db, 0.0), 1.0)
+
+
+def _validate_decibel_scale(half_life: float, range_db: float) -> None:
+    if half_life <= 0.0:
+        raise InvalidSettingError("half_life must be positive")
+    if range_db <= 0.0:
+        raise InvalidSettingError("range_db must be positive")
 
 
 def _weight(constant: float, delta: float) -> float:
