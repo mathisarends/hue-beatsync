@@ -5,9 +5,11 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import pairwise
+from typing import NamedTuple
 
 import numpy as np
 
+from .errors import InvalidSettingError
 from .smoothing import Envelope, PeakFollower
 from .tempo import BeatTracker
 
@@ -17,19 +19,18 @@ _LOWEST_FREQUENCY = 30.0
 _HIGHEST_FREQUENCY = 14000.0
 
 
+class FrequencyBand(NamedTuple):
+    low_hz: float
+    high_hz: float
+
+
 def band_edges(
     top: float = _HIGHEST_FREQUENCY, bottom: float = _LOWEST_FREQUENCY
 ) -> tuple[float, ...]:
-    """Band boundaries spaced evenly on a log scale, which is how hearing works.
-
-    ``top`` exists for microphones that cannot deliver the full range. A
-    speakerphone is band limited to speech and carries nothing above roughly
-    1600 Hz, so with the default edges its two top bands would sit at zero and
-    the lamps driven by them would never light up. Squeezing all five bands into
-    what the device actually hears uses every lamp again.
-    """
     if not bottom < top:
-        raise ValueError(f"The top frequency must be above {bottom} Hz, got {top}")
+        raise InvalidSettingError(
+            f"The top frequency must be above {bottom} Hz, got {top}"
+        )
     return _log_edges(len(BAND_NAMES), bottom, top)
 
 
@@ -78,18 +79,6 @@ _BAND_COUNT = len(BAND_NAMES)
 
 @dataclass(frozen=True, slots=True)
 class AudioFeatures:
-    """An immutable analysis snapshot.
-
-    ``beats`` is a cumulative counter so slower consumers do not miss onsets.
-    ``percussiveness`` says how much of a beat there is to follow at all, which
-    lets a visual stay calm on material that has none.
-
-    ``next_beat_at`` is when the next beat on the tracked grid falls, on the
-    analyzer's clock (``time.monotonic`` by default). It is set together with
-    ``bpm``, and only while the grid is trusted, so a visual can fire ahead of
-    a beat instead of after it.
-    """
-
     levels: tuple[float, ...]
     energy: float
     centroid: float
@@ -120,8 +109,6 @@ _SILENCE = AudioFeatures(
 
 
 class SpectralAnalyzer:
-    """Analyze audio blocks and expose the latest immutable snapshot."""
-
     def __init__(
         self,
         samplerate: int,
@@ -150,8 +137,6 @@ class SpectralAnalyzer:
 
         self._features = _SILENCE
         self._elapsed = 0.0
-        # Starting settled, so a stream that opens on silence does not spend the
-        # hold amplifying the noise floor into a full brightness light show.
         self._quiet_for = _SILENCE_HOLD
 
     @property
@@ -159,15 +144,10 @@ class SpectralAnalyzer:
         return self._features
 
     @property
-    def bands(
-        self,
-    ) -> tuple[
-        tuple[float, float], ...  # smelt: ignore[TYP007] -- Public low/high pairs.
-    ]:
-        return tuple(pairwise(self._edges))
+    def bands(self) -> tuple[FrequencyBand, ...]:
+        return tuple(FrequencyBand(low, high) for low, high in pairwise(self._edges))
 
     def now(self) -> float:
-        """The current time on the clock ``next_beat_at`` is given in."""
         return self._clock()
 
     def feed(self, block: np.ndarray, delta: float) -> None:
@@ -211,11 +191,6 @@ class SpectralAnalyzer:
         return self._tracker
 
     def _until_next_beat(self, tracker: BeatTracker) -> float | None:
-        """The wait for the next beat, if there is a beat worth predicting.
-
-        A grid shows up in anything with a pulse, hi-hats and pads included.
-        Only material that also counts as percussive gets beats scheduled on it.
-        """
         if tracker.confidence < _MIN_BEAT_CONFIDENCE:
             return None
         if self._onsets.percussiveness < _MIN_PERCUSSIVENESS:
@@ -223,14 +198,6 @@ class SpectralAnalyzer:
         return tracker.until_next_beat()
 
     def _is_silent(self, loudness: float, delta: float) -> bool:
-        """Whether the input has been below the gate long enough to count.
-
-        A gate that reacts the moment it is crossed turns every breakdown, fade
-        and quiet bar into a dark room. Audio therefore has to stay below the
-        gate for a while before the lights give up on it, and needs to clear it
-        by only a small margin to bring them straight back. Making the return
-        expensive instead would strand a quiet input below the gate for good.
-        """
         gate = _SILENCE_RMS * (_SILENCE_HYSTERESIS if self._features.silent else 1.0)
         if loudness >= gate:
             self._quiet_for = 0.0
@@ -268,22 +235,6 @@ class SpectralAnalyzer:
 
 
 class _OnsetDetector:
-    """Spectral flux onset detection with a gate for material that has no beat.
-
-    Thresholding flux at "the recent mean plus a few standard deviations" alone
-    fires constantly on ambient music: with little variance in the history every
-    ripple clears the threshold, and the lights end up strobing on noise.
-
-    Three things fix that. The spectrum is folded into a few dozen log spaced
-    bands before anything is differenced, because summing raw bins adds up a
-    thousand independent noise fluctuations and buries the one drum that matters
-    under them. The rise is then measured on log magnitudes, so a band doubling
-    counts the same whether the track is loud or quiet. And how peaked the
-    resulting flux is - its crest - is published as ``percussiveness``, both to
-    suppress beats on material that has none and to let visuals slow themselves
-    down when there is nothing to hit.
-    """
-
     def __init__(self, sensitivity: float, frequencies: np.ndarray) -> None:
         low, high = _ONSET_RANGE
         edges = _log_edges(_ONSET_BANDS, low, high)
@@ -298,8 +249,6 @@ class _OnsetDetector:
         self._cymbals = np.flatnonzero((frequencies >= low) & (frequencies < high))
         self._previous = np.zeros(_ONSET_BANDS, dtype=np.float32)
         self._history: deque[float] = deque(maxlen=_FLUX_HISTORY)
-        # Quick to rise, so the first kicks of a drop already hit, and slow to
-        # fall, so a fill or a bar without drums does not calm the room down.
         self._percussiveness = Envelope(_PERCUSSIVENESS_ATTACK, _PERCUSSIVENESS_RELEASE)
         self._last_beat = -math.inf
         self._beats = 0
@@ -311,7 +260,6 @@ class _OnsetDetector:
 
     @property
     def flux(self) -> float:
-        """The onset strength of the latest spectrum, for tempo tracking."""
         return self._flux_value
 
     @property
@@ -319,7 +267,6 @@ class _OnsetDetector:
         return self._percussiveness.value
 
     def feed(self, spectrum: np.ndarray, elapsed: float, delta: float) -> float:
-        """Consume one spectrum and return the strength of any onset in it."""
         flux = self._flux_value = self._flux(spectrum)
         history = self._history
         history.append(flux)
@@ -340,9 +287,6 @@ class _OnsetDetector:
         if flux <= threshold or elapsed - self._last_beat < _MIN_BEAT_GAP:
             return 0.0
 
-        # The crest needs a few hits in its history before it believes in a
-        # beat, which would swallow the first bar of a drop after a breakdown.
-        # A hit that clears the threshold this far is evidence on its own.
         if flux >= threshold * _DECISIVE_ONSET:
             self._percussiveness.hit(_DECISIVE_PERCUSSIVENESS)
         elif percussiveness < _MIN_PERCUSSIVENESS:
@@ -353,14 +297,11 @@ class _OnsetDetector:
         return min((flux - threshold) / max(threshold, 1e-6), 1.0)
 
     def settle(self, delta: float) -> float:
-        """Relax toward "no beat here" while the input is silent."""
         return self._percussiveness.update(0.0, delta)
 
     def _flux(self, spectrum: np.ndarray) -> float:
         means = [spectrum[band].mean() for band in self._bands]
         bands = np.array(means, dtype=np.float32)
-        # Bands far below the loudest one hold nothing but noise, whose log
-        # swings wildly for no audible reason.
         floor = max(float(bands.max()) * _ONSET_FLOOR_RATIO, 1e-9)
         compressed = np.log(np.maximum(bands, floor))
         rise = np.maximum(compressed - self._previous, 0.0)
@@ -377,24 +318,18 @@ def _validate_analysis_options(
     samplerate: int, window_size: int, edges: tuple[float, ...]
 ) -> None:
     if samplerate <= 0:
-        raise ValueError("samplerate must be positive")
+        raise InvalidSettingError("samplerate must be positive")
     if window_size <= 0:
-        raise ValueError("window_size must be positive")
+        raise InvalidSettingError("window_size must be positive")
     if len(edges) != _BAND_COUNT + 1 or any(
         low >= high for low, high in pairwise(edges)
     ):
-        raise ValueError(f"edges must contain {_BAND_COUNT + 1} increasing values")
+        raise InvalidSettingError(
+            f"edges must contain {_BAND_COUNT + 1} increasing values"
+        )
 
 
 def _onset_weights(edges: tuple[float, ...]) -> np.ndarray:
-    """Weight the flux toward the drums a listener hears as the rhythm.
-
-    The dominant lobes cover the body around 200 Hz and the crack around 2 kHz
-    that distinguish a snare or clap from broadband cymbal noise. A smaller
-    supporting lobe keeps the kick around 70 Hz. Frequencies outside these
-    regions receive very little weight, so a sixteenth-note hi-hat pattern does
-    not drive the lights instead of the groove.
-    """
     centers = np.sqrt(np.array(edges[:-1]) * np.array(edges[1:]))
     weights = np.full(len(centers), _ONSET_BASE_WEIGHT)
     for center, width, gain in _ONSET_LOBES:

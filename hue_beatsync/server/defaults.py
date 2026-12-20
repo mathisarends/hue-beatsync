@@ -1,9 +1,15 @@
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 import yaml
 
-from .schemas import ResolvedSettings, SyncSettings
+from .schemas import (
+    AnalysisSettings,
+    AudioSettings,
+    ResolvedSettings,
+    SyncSettings,
+    VisualSettings,
+)
 
 _DEFAULTS_PATH = Path("beatsync.yml")
 
@@ -21,8 +27,6 @@ class DefaultsStore(Protocol):
 
 
 class YmlDefaultsStore(DefaultsStore):
-    """DefaultsStore backed by a YAML file on disk."""
-
     def __init__(self, path: Path | None = None) -> None:
         self._path = (path if path is not None else _DEFAULTS_PATH).absolute()
         self._defaults = self._load()
@@ -32,17 +36,14 @@ class YmlDefaultsStore(DefaultsStore):
         return self._defaults
 
     def update(self, changes: SyncSettings) -> SyncSettings:
-        defaults = SyncSettings.model_validate(
-            _layer(_provided(self._defaults), _provided(changes))
-        )
+        defaults = _layer(self._defaults, changes)
         self._save(defaults)
         self._defaults = defaults
         return defaults
 
     def resolve(self, request: SyncSettings) -> ResolvedSettings:
-        return ResolvedSettings.model_validate(
-            _layer(_provided(self._defaults), _provided(request))
-        )
+        layered = _layer(self._defaults, request)
+        return ResolvedSettings.model_validate(layered.model_dump(exclude_none=True))
 
     def _load(self) -> SyncSettings:
         if not self._path.exists():
@@ -53,22 +54,26 @@ class YmlDefaultsStore(DefaultsStore):
     def _save(self, defaults: SyncSettings) -> None:
         path = self._path
         path.parent.mkdir(parents=True, exist_ok=True)
-        data = _provided(defaults)
-        path.write_text(
-            yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+        settings = defaults.model_dump(exclude_none=True)
+        without_empty_groups = {
+            name: value for name, value in settings.items() if value != {}
+        }
+        document = yaml.safe_dump(
+            without_empty_groups, sort_keys=False, allow_unicode=True
         )
+        path.write_text(document, encoding="utf-8")
 
 
-def _provided(settings: SyncSettings) -> dict[str, Any]:
-    # Empty groups carry no override and would otherwise erase stored values.
-    data = settings.model_dump(exclude_none=True)
-    return {key: value for key, value in data.items() if value != {}}
+def _layer(base: SyncSettings, top: SyncSettings) -> SyncSettings:
+    return SyncSettings(
+        area=base.area if top.area is None else top.area,
+        audio=_layer_group(base.audio, top.audio),
+        analysis=_layer_group(base.analysis, top.analysis),
+        visual=_layer_group(base.visual, top.visual),
+    )
 
 
-def _layer(base: dict[str, Any], top: dict[str, Any]) -> dict[str, Any]:
-    # Merge groups recursively so a partial override keeps its sibling fields.
-    merged = base | top
-    for key, value in top.items():
-        if isinstance(value, dict) and isinstance(base.get(key), dict):
-            merged[key] = _layer(base[key], value)
-    return merged
+def _layer_group[GroupT: (AudioSettings, AnalysisSettings, VisualSettings)](
+    base: GroupT, top: GroupT
+) -> GroupT:
+    return base.model_copy(update=top.model_dump(exclude_none=True))

@@ -1,5 +1,6 @@
 import pytest
 
+from hue_beatsync import InvalidSettingError
 from hue_beatsync.smoothing import Envelope, PeakFollower
 
 
@@ -52,5 +53,5 @@ def test_peak_follower_bottoms_out_below_its_range():
 
 @pytest.mark.parametrize("half_life, range_db", [(0.0, 40.0), (1.0, 0.0)])
 def test_peak_follower_rejects_invalid_scales(half_life, range_db):
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidSettingError):
         PeakFollower(half_life=half_life, range_db=range_db)

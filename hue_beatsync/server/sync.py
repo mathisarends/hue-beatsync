@@ -2,18 +2,24 @@ import asyncio
 import logging
 from typing import Protocol
 
-from hue_beatsync import BeatSync
+from hue_beatsync import (
+    AnalysisOptions,
+    BeatSync,
+    BeatSyncError,
+    InvalidSettingError,
+    VisualOptions,
+)
 
 from .schemas import ResolvedSettings
 
-_LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
-class SyncAlreadyRunning(RuntimeError):
+class SyncAlreadyRunning(BeatSyncError):
     pass
 
 
-class SyncNotRunning(RuntimeError):
+class SyncNotRunning(BeatSyncError):
     pass
 
 
@@ -34,8 +40,6 @@ class SyncManager(Protocol):
 
 
 class BeatSyncManager(SyncManager):
-    """Owns the single BeatSync stream this server is allowed to run."""
-
     def __init__(self) -> None:
         self._lock = asyncio.Lock()
         self._area: str | None = None
@@ -55,20 +59,24 @@ class BeatSyncManager(SyncManager):
             if self.running:
                 raise SyncAlreadyRunning(f"already streaming to {self.area!r}")
             if settings.area is None:
-                raise ValueError("area is required")
+                raise InvalidSettingError("area is required")
             beatsync = BeatSync(
                 settings.area,
                 device=settings.audio.device,
                 mode=settings.visual.mode,
                 rate=settings.visual.rate,
-                brightness=settings.visual.brightness,
-                intensity=settings.visual.intensity,
-                sensitivity=settings.analysis.sensitivity,
-                gamma=settings.analysis.gamma,
-                floor=settings.analysis.floor,
-                max_frequency=settings.analysis.max_frequency,
                 exclusive=settings.audio.exclusive,
                 gain=settings.audio.gain,
+                analysis_options=AnalysisOptions(
+                    sensitivity=settings.analysis.sensitivity,
+                    max_frequency=settings.analysis.max_frequency,
+                ),
+                visual_options=VisualOptions(
+                    gamma=settings.analysis.gamma,
+                    floor=settings.analysis.floor,
+                    brightness=settings.visual.brightness,
+                    intensity=settings.visual.intensity,
+                ),
             )
             await beatsync.__aenter__()
             self._area = beatsync.area_name
@@ -80,9 +88,9 @@ class BeatSyncManager(SyncManager):
         async with self._lock:
             if self._stream is None or self._task is None:
                 raise SyncNotRunning("no sync is running")
-            # Cancel playback independently so it cannot interrupt bridge cleanup.
-            self._stream.cancel()
-            await asyncio.shield(self._task)
+            playback, cleanup = self._stream, self._task
+            playback.cancel()
+            await asyncio.shield(cleanup)
 
     async def _finish(self, beatsync: BeatSync, stream: asyncio.Task[None]) -> None:
         try:
@@ -90,13 +98,12 @@ class BeatSyncManager(SyncManager):
         except asyncio.CancelledError:
             pass
         except Exception:
-            # A background stream can fail after its start request has returned.
-            _LOGGER.exception("BeatSync stream failed for %r", self.area)
+            logger.exception("BeatSync stream failed for %r", self.area)
         finally:
             try:
                 await beatsync.__aexit__(None, None, None)
             except Exception:
-                _LOGGER.exception("Could not close BeatSync for %r", self.area)
+                logger.exception("Could not close BeatSync for %r", self.area)
                 raise
             finally:
                 self._area = None

@@ -4,6 +4,7 @@ from typing import Any, Self
 import pytest
 
 import hue_beatsync.server.sync as sync_module
+from hue_beatsync import AnalysisOptions, InvalidSettingError, VisualOptions
 from hue_beatsync.server.schemas import (
     ResolvedAnalysis,
     ResolvedAudio,
@@ -78,14 +79,12 @@ async def test_start_forwards_resolved_settings_and_stop_cleans_up(
         "device": 3,
         "mode": "sweep",
         "rate": 30,
-        "brightness": 30,
-        "intensity": 80,
-        "sensitivity": 1.5,
-        "gamma": 0.9,
-        "floor": 0.2,
-        "max_frequency": 12_000,
         "exclusive": True,
         "gain": 1.4,
+        "analysis_options": AnalysisOptions(sensitivity=1.5, max_frequency=12_000),
+        "visual_options": VisualOptions(
+            gamma=0.9, floor=0.2, brightness=30, intensity=80
+        ),
     }
 
     await manager.stop()
@@ -101,7 +100,7 @@ async def test_start_rejects_missing_area(
 ) -> None:
     manager = BeatSyncManager()
 
-    with pytest.raises(ValueError, match="area is required"):
+    with pytest.raises(InvalidSettingError, match="area is required"):
         await manager.start(ResolvedSettings())
 
     assert beatsyncs == []

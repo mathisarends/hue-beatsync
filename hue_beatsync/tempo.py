@@ -3,6 +3,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from .errors import InvalidSettingError
+
 _WINDOW = 6.0
 _MIN_HISTORY = 3.0
 _UPDATE_INTERVAL_SECONDS = 0.1
@@ -26,28 +28,9 @@ class _PhaseEstimate(NamedTuple):
 
 
 class BeatTracker:
-    """Follow the beat grid of the music, so a beat can be acted on before it lands.
-
-    Reacting to an onset can never be early: by the time a kick is detected and
-    the bridge has passed the frame on, the lamps trail the sound by a tenth of
-    a second. Music keeps a steady pulse, though, so once its grid is known the
-    next beat can be scheduled ahead of time by exactly that delay.
-
-    The tempo comes from the autocorrelation of the onset envelope, weighted
-    toward 120 BPM so a kick is not mistaken for its own half or double time.
-    The phase comes from a comb over the most recent beats. Neither estimate is
-    trusted on its own: the published grid is pulled toward each one and only
-    jumps once several in a row agree that it is wrong, so a fill or a missing
-    kick does not throw the lights off the beat.
-
-    Confidence is how much stronger the beat is than its offbeat. A steady kick
-    scores near one; sixteenth note hi-hats, which have as much onset on the
-    offbeat as on the beat, score near zero.
-    """
-
     def __init__(self, hop: float) -> None:
         if hop <= 0.0:
-            raise ValueError("hop must be positive")
+            raise InvalidSettingError("hop must be positive")
         self._hop = hop
         self._envelope = np.zeros(max(round(_WINDOW / hop), 8), dtype=np.float32)
         self._cursor = 0
@@ -72,7 +55,6 @@ class BeatTracker:
 
     @property
     def period(self) -> float | None:
-        """Seconds between beats, once a grid has been found."""
         return self._period
 
     @property
@@ -80,7 +62,6 @@ class BeatTracker:
         return self._confidence
 
     def push(self, onset: float, delta: float) -> None:
-        """Add the onset strength of the hop that just ended."""
         self._elapsed += delta
         self._envelope[self._cursor] = onset
         self._cursor = (self._cursor + 1) % len(self._envelope)
@@ -94,7 +75,6 @@ class BeatTracker:
             self._estimate()
 
     def until_next_beat(self) -> float | None:
-        """Seconds from the latest hop to the next beat on the grid."""
         if self._period is None:
             return None
         since = (self._elapsed - self._anchor) % self._period
@@ -113,15 +93,11 @@ class BeatTracker:
         self._confidence += (phase.contrast - self._confidence) * _CONFIDENCE_SMOOTHING
 
     def _recent(self) -> np.ndarray:
-        """The envelope in time order, oldest first."""
         if self._filled < len(self._envelope):
             return self._envelope[: self._filled].copy()
         return np.roll(self._envelope, -self._cursor)
 
     def _tempo(self, rises: np.ndarray) -> float:
-        # A period that is not a whole number of hops puts its onsets alternately
-        # one hop short and one hop long, and no single lag catches them all.
-        # Blurring each onset over its neighbours lets the right lag collect both.
         rises = np.convolve(rises, _ONSET_BLUR, mode="same")
         size = len(rises)
         spectrum = np.fft.rfft(rises, 2 * size)
@@ -131,12 +107,6 @@ class BeatTracker:
         return (best + _vertex(correlation, best)) * self._hop
 
     def _phase(self, rises: np.ndarray, frames: float) -> _PhaseEstimate:
-        """How many hops back the last beat was, and how clearly it stands out.
-
-        Every candidate offset within one period is scored by the onsets that
-        sit on a grid through it, recent beats counting most. The best offset is
-        the beat; the one half a period away is its offbeat.
-        """
         newest = len(rises) - 1
         offsets = np.arange(math.ceil(frames))
         beats = np.arange(max(int(newest // frames), 1))
@@ -150,13 +120,10 @@ class BeatTracker:
         if peak <= 0.0:
             return _PhaseEstimate(float(best), 0.0)
         offbeat = scores[round(best + frames / 2) % len(scores)]
-        # Noise has a best offset too, just not one that stands out from the
-        # rest, so the beat has to beat both its offbeat and the average.
         contrast = min(1.0 - offbeat / peak, 1.0 - scores.mean() / peak)
         return _PhaseEstimate(float(best), float(contrast))
 
     def _follow(self, period: float, beat: float) -> None:
-        """Pull the grid toward an estimate, or move it once estimates insist."""
         if self._period is None:
             self._lock(period, beat)
             return
@@ -184,7 +151,6 @@ class BeatTracker:
 
 
 def _vertex(values: np.ndarray, index: int) -> float:
-    """Where between its neighbours a sampled peak really lies, from -0.5 to 0.5."""
     if not 0 < index < len(values) - 1:
         return 0.0
     left, middle, right = values[index - 1], values[index], values[index + 1]

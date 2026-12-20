@@ -50,4 +50,4 @@ uv run --extra sounddevice python -m hue_beatsync.server
 Open http://127.0.0.1:8765/docs for interactive controls. On Windows, run it
 natively rather than in Docker so it can reach the host's audio inputs.
 
-[Tuning the lights](docs/tuning.md) · [Using it from Python](docs/python.md) · [Server and Docker](hue_beatsync/server/README.md) · [Development](docs/development.md) · [MIT license](LICENSE)
+[Tuning the lights](docs/tuning.md) · [Using it from Python](docs/python.md) · [Server and Docker](hue_beatsync/server/README.md) · [Development](docs/development.md) · [Design notes](docs/design.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

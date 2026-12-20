@@ -5,6 +5,8 @@ from typing import Any, Self
 
 import numpy as np
 
+from hue_beatsync.errors import AudioInputError, InvalidSettingError
+
 from .ports import BlockListener
 
 _DEFAULT_BLOCK_SIZE = 512
@@ -23,10 +25,9 @@ class AudioDevice:
 
 
 def resolve_device(wanted: int | str | None = None) -> AudioDevice:
-    """Pick an input by index, by a piece of its name, or take the default."""
     devices = input_devices()
     if not devices:
-        raise RuntimeError("No audio input device found")
+        raise AudioInputError("No audio input device found")
 
     if wanted is None:
         default = _load_sounddevice().default.device[0]
@@ -47,7 +48,7 @@ def resolve_device(wanted: int | str | None = None) -> AudioDevice:
 
     if match is None:
         listing = "\n  ".join(str(device) for device in devices)
-        raise RuntimeError(
+        raise AudioInputError(
             f"No input device matches {wanted!r}. Available:\n  {listing}"
         )
     return match
@@ -70,23 +71,6 @@ def input_devices() -> list[AudioDevice]:
 
 
 class SoundDeviceCapture:
-    """A sounddevice input stream that pushes mono blocks to a listener.
-
-    ``exclusive`` requests direct WASAPI hardware access, which is the only
-    lever this library exposes for skipping Windows' own effects chain - noise
-    suppression, AGC, and some AEC implementations run there. It only applies
-    to a device's WASAPI entry and fails if another application already holds
-    the device open.
-
-    Getting past a gate this way trades it for a different problem: automatic
-    gain control runs in that same chain, so an exclusive stream is also
-    unamplified raw hardware output, often 30-50 dB quieter than the level the
-    gated stream would have shown. ``gain`` compensates, with no safe default -
-    it depends on the microphone. Measure a device first: a multiplier that
-    clears the analyzer's silence threshold with headroom and does not clip
-    the loudest music expected.
-    """
-
     def __init__(
         self,
         device: AudioDevice,
@@ -111,14 +95,12 @@ class SoundDeviceCapture:
 
     @property
     def latency(self) -> float:
-        """Seconds between a sound happening and its block arriving."""
         if self._stream is None:
             return self.block_size / self.samplerate
         return self._stream.latency + self.block_size / self.samplerate
 
     @property
     def dropouts(self) -> int:
-        """How often the input overflowed, a sign the analysis is too slow."""
         return self._dropouts
 
     @property
@@ -139,7 +121,9 @@ class SoundDeviceCapture:
             dtype="float32",
             latency="low",
             extra_settings=extra,
-            callback=self._on_block,
+            callback=lambda indata, frames, _time, status: self._on_block(
+                indata, frames, status
+            ),
         )
         self._stream.start()
         return self
@@ -159,9 +143,7 @@ class SoundDeviceCapture:
     ) -> None:
         self.stop()
 
-    def _on_block(
-        self, indata: np.ndarray, frames: int, _time: object, status: Any
-    ) -> None:
+    def _on_block(self, indata: np.ndarray, frames: int, status: Any) -> None:
         if status.input_overflow:
             self._dropouts += 1
 
@@ -170,8 +152,7 @@ class SoundDeviceCapture:
             mono = np.clip(mono * self.gain, -1.0, 1.0, out=mono)
         try:
             self._listener(mono, frames / self.samplerate)
-        except Exception as error:
-            # PortAudio cannot propagate a listener failure back to the caller.
+        except Exception as error:  # noqa: BLE001 -- PortAudio drops callback errors.
             self._failure = error
 
 
@@ -179,14 +160,14 @@ def _validate_capture_options(
     device: AudioDevice, block_size: int, *, exclusive: bool, gain: float
 ) -> None:
     if block_size <= 0:
-        raise ValueError("block_size must be positive")
+        raise InvalidSettingError("block_size must be positive")
     if exclusive and "WASAPI" not in device.host_api:
-        raise ValueError(
+        raise InvalidSettingError(
             f"Exclusive mode needs a WASAPI device, {device.name!r} is "
             f"{device.host_api}."
         )
     if gain <= 0.0:
-        raise ValueError(f"gain must be positive, got {gain}")
+        raise InvalidSettingError(f"gain must be positive, got {gain}")
 
 
 def _load_sounddevice() -> Any:
@@ -195,7 +176,7 @@ def _load_sounddevice() -> Any:
     except ModuleNotFoundError as error:
         if error.name != "sounddevice":
             raise
-        raise RuntimeError(
+        raise AudioInputError(
             "The sounddevice backend requires the optional 'sounddevice' extra. "
             "Install it with 'pip install hue-beatsync[sounddevice]'."
         ) from error

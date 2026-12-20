@@ -21,10 +21,8 @@ repos:
     hooks:
       - id: smelt-staged
         name: smelt
-        entry: smelt check --staged --strict-coverage --fail-on warning
-        language: python
-        language_version: "3.14"
-        additional_dependencies: [smelt-cli==0.22.0]
+        entry: uv run --locked smelt check --staged --strict-coverage --fail-on warning
+        language: system
         pass_filenames: false
         always_run: true
         require_serial: true

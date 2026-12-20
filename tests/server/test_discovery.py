@@ -4,7 +4,7 @@ import pytest
 from hueify.errors import BridgeConnectionError
 
 import hue_beatsync.server.discovery as discovery_module
-from hue_beatsync import AudioDevice
+from hue_beatsync import AudioDevice, AudioInputError
 from hue_beatsync.server.discovery import DiscoveryUnavailable, HueDiscovery
 
 
@@ -14,7 +14,7 @@ async def test_devices_tolerates_a_missing_default(
     devices = [AudioDevice(3, "Microphone", 48_000, 1, "Windows WASAPI")]
 
     def fail_to_resolve() -> None:
-        raise RuntimeError("no default device")
+        raise AudioInputError("no default device")
 
     monkeypatch.setattr(discovery_module, "input_devices", lambda: devices)
     monkeypatch.setattr(discovery_module, "resolve_device", fail_to_resolve)
@@ -51,7 +51,7 @@ async def test_devices_report_an_empty_backend_as_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def fail_to_resolve() -> None:
-        raise RuntimeError("no default device")
+        raise AudioInputError("no default device")
 
     monkeypatch.setattr(discovery_module, "input_devices", list)
     monkeypatch.setattr(discovery_module, "resolve_device", fail_to_resolve)

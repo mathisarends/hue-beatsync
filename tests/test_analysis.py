@@ -1,7 +1,12 @@
 import numpy as np
 import pytest
 
-from hue_beatsync import AudioFeatures, SpectralAnalyzer, band_edges
+from hue_beatsync import (
+    AudioFeatures,
+    InvalidSettingError,
+    SpectralAnalyzer,
+    band_edges,
+)
 
 
 def test_band_edges_are_logarithmic():
@@ -13,18 +18,18 @@ def test_band_edges_are_logarithmic():
 
 
 def test_band_edges_reject_invalid_range():
-    with pytest.raises(ValueError, match="top frequency"):
+    with pytest.raises(InvalidSettingError, match="top frequency"):
         band_edges(top=30.0, bottom=30.0)
 
 
 @pytest.mark.parametrize("samplerate, window_size", [(0, 128), (48_000, 0)])
 def test_analyzer_rejects_invalid_dimensions(samplerate, window_size):
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidSettingError):
         SpectralAnalyzer(samplerate, window_size=window_size)
 
 
 def test_analyzer_rejects_malformed_band_edges():
-    with pytest.raises(ValueError, match="6 increasing values"):
+    with pytest.raises(InvalidSettingError, match="6 increasing values"):
         SpectralAnalyzer(48_000, edges=(30.0, 100.0))
 
 
@@ -65,8 +70,7 @@ def _feed(analyzer, samples, rate=48_000, block=512):
         analyzer.feed(samples[start : start + block], delta=block / rate)
 
 
-def _pad(rate, seconds, amplitude=0.2, seed=0):
-    """Sustained chord over a little noise, the shape of ambient material."""
+def _ambient_pad(rate, seconds, amplitude=0.2, seed=0):
     generator = np.random.default_rng(seed)
     time = np.arange(int(rate * seconds)) / rate
     chord = sum(np.sin(2 * np.pi * partial * time) for partial in (110.0, 220.0, 660.0))
@@ -74,9 +78,8 @@ def _pad(rate, seconds, amplitude=0.2, seed=0):
     return ((chord / 3 + noise) * amplitude).astype(np.float32)
 
 
-def _beats(rate, seconds, interval=0.5, amplitude=0.2, seed=0):
-    """The same material with a kick drum on top of it."""
-    samples = _pad(rate, seconds, amplitude, seed)
+def _pad_with_kicks(rate, seconds, interval=0.5, amplitude=0.2, seed=0):
+    samples = _ambient_pad(rate, seconds, amplitude, seed)
     time = np.arange(int(rate * 0.12)) / rate
     kick = (np.sin(2 * np.pi * 60 * time) * np.exp(-time / 0.03)).astype(np.float32)
     for onset in np.arange(0.4, seconds - 0.2, interval):
@@ -85,9 +88,8 @@ def _beats(rate, seconds, interval=0.5, amplitude=0.2, seed=0):
     return samples
 
 
-def _claps(rate, seconds, interval=1.0, amplitude=0.2, seed=3):
-    """A backbeat carried by claps, with no kick drum anywhere in it."""
-    samples = _pad(rate, seconds, amplitude, seed)
+def _pad_with_claps(rate, seconds, interval=1.0, amplitude=0.2, seed=3):
+    samples = _ambient_pad(rate, seconds, amplitude, seed)
     generator = np.random.default_rng(seed)
     time = np.arange(int(rate * 0.2)) / rate
     body = np.sin(2 * np.pi * 200 * time) * 0.5
@@ -98,9 +100,8 @@ def _claps(rate, seconds, interval=1.0, amplitude=0.2, seed=3):
     return samples
 
 
-def _hats(rate, seconds, interval=0.125, amplitude=0.15, seed=4):
-    """Sixteenth note hi-hats, the filler that should not drive the room."""
-    samples = _pad(rate, seconds, amplitude, seed)
+def _pad_with_sixteenth_hats(rate, seconds, interval=0.125, amplitude=0.15, seed=4):
+    samples = _ambient_pad(rate, seconds, amplitude, seed)
     generator = np.random.default_rng(seed)
     time = np.arange(int(rate * 0.04)) / rate
     noise = generator.standard_normal(len(time))
@@ -116,7 +117,7 @@ def test_ambient_material_does_not_produce_beats():
     rate = 48_000
     analyzer = SpectralAnalyzer(rate)
 
-    _feed(analyzer, _pad(rate, 6.0), rate)
+    _feed(analyzer, _ambient_pad(rate, 6.0), rate)
 
     assert analyzer.features.beats == 0
     assert analyzer.features.percussiveness < 0.15
@@ -126,7 +127,7 @@ def test_a_kick_drum_produces_beats():
     rate = 48_000
     analyzer = SpectralAnalyzer(rate)
 
-    _feed(analyzer, _beats(rate, 8.0), rate)
+    _feed(analyzer, _pad_with_kicks(rate, 8.0), rate)
 
     features = analyzer.features
     assert features.beats >= 6
@@ -138,7 +139,7 @@ def test_a_backbeat_of_claps_produces_beats_without_any_kick():
     rate = 48_000
     analyzer = SpectralAnalyzer(rate)
 
-    _feed(analyzer, _claps(rate, 8.0), rate)
+    _feed(analyzer, _pad_with_claps(rate, 8.0), rate)
 
     features = analyzer.features
     assert features.beats >= 5
@@ -147,11 +148,14 @@ def test_a_backbeat_of_claps_produces_beats_without_any_kick():
 
 
 def test_the_first_kick_of_a_drop_already_counts_as_a_beat():
-    """A breakdown must not cost the drop its first bar of beats."""
     rate, block = 48_000, 512
     breakdown_ends = 16.0
     samples = np.concatenate(
-        (_beats(rate, 8.0), _pad(rate, 8.0, seed=1), _beats(rate, 6.0, seed=2))
+        (
+            _pad_with_kicks(rate, 8.0),
+            _ambient_pad(rate, 8.0, seed=1),
+            _pad_with_kicks(rate, 6.0, seed=2),
+        )
     )
     first_kick = int((breakdown_ends + 0.4) * rate)
     analyzer = SpectralAnalyzer(rate)
@@ -165,11 +169,10 @@ def test_the_first_kick_of_a_drop_already_counts_as_a_beat():
 
 
 def test_fast_hi_hats_do_not_drive_the_room_at_their_own_rate():
-    """Sixteenths at 480 onsets per minute must not become 480 light changes."""
     rate = 48_000
     analyzer = SpectralAnalyzer(rate)
 
-    _feed(analyzer, _hats(rate, 8.0), rate)
+    _feed(analyzer, _pad_with_sixteenth_hats(rate, 8.0), rate)
 
     assert analyzer.features.beats <= 2
     assert analyzer.features.bpm is None
@@ -178,9 +181,9 @@ def test_fast_hi_hats_do_not_drive_the_room_at_their_own_rate():
 def test_a_quiet_passage_after_a_loud_one_stays_visible():
     rate = 48_000
     analyzer = SpectralAnalyzer(rate)
-    _feed(analyzer, _pad(rate, 2.0, amplitude=0.3), rate)
+    _feed(analyzer, _ambient_pad(rate, 2.0, amplitude=0.3), rate)
 
-    _feed(analyzer, _pad(rate, 0.4, amplitude=0.03), rate)
+    _feed(analyzer, _ambient_pad(rate, 0.4, amplitude=0.03), rate)
 
     assert analyzer.features.silent is False
     assert analyzer.features.level("low mid") > 0.4
@@ -190,16 +193,15 @@ def test_quiet_music_is_not_mistaken_for_silence():
     rate = 48_000
     analyzer = SpectralAnalyzer(rate)
 
-    _feed(analyzer, _pad(rate, 1.0, amplitude=0.006), rate)
+    _feed(analyzer, _ambient_pad(rate, 1.0, amplitude=0.006), rate)
 
     assert analyzer.features.silent is False
 
 
 def test_a_short_gap_in_the_music_does_not_count_as_silence():
-    """A breakdown or a beat of nothing must not drop the room to dark."""
     rate = 48_000
     analyzer = SpectralAnalyzer(rate)
-    _feed(analyzer, _beats(rate, 3.0, amplitude=0.25), rate)
+    _feed(analyzer, _pad_with_kicks(rate, 3.0, amplitude=0.25), rate)
 
     _feed(analyzer, np.zeros(int(rate * 0.8), dtype=np.float32), rate)
 
@@ -209,7 +211,7 @@ def test_a_short_gap_in_the_music_does_not_count_as_silence():
 def test_sustained_silence_is_reported():
     rate = 48_000
     analyzer = SpectralAnalyzer(rate)
-    _feed(analyzer, _beats(rate, 3.0, amplitude=0.25), rate)
+    _feed(analyzer, _pad_with_kicks(rate, 3.0, amplitude=0.25), rate)
 
     _feed(analyzer, np.zeros(int(rate * 3.0), dtype=np.float32), rate)
 
@@ -217,7 +219,6 @@ def test_sustained_silence_is_reported():
 
 
 def _clocked_analyzer(rate=48_000):
-    """An analyzer whose clock reads the audio time fed so far."""
     elapsed = [0.0]
     analyzer = SpectralAnalyzer(rate, clock=lambda: elapsed[0])
 
@@ -232,17 +233,17 @@ def _clocked_analyzer(rate=48_000):
 def test_analyzer_predicts_the_next_kick():
     analyzer, feed = _clocked_analyzer()
 
-    feed(_beats(48_000, 10.0))
+    feed(_pad_with_kicks(48_000, 10.0))
 
     features = analyzer.features
     assert features.bpm == pytest.approx(120.0, abs=0.5)
     assert features.beat_confidence > 0.8
-    # Kicks start at 0.4 s and come every half second.
-    late = (features.next_beat_at - 0.4) % 0.5
-    assert min(late, 0.5 - late) < 0.015
+    first_kick, kick_interval = 0.4, 0.5
+    late = (features.next_beat_at - first_kick) % kick_interval
+    assert min(late, kick_interval - late) < 0.015
 
 
-@pytest.mark.parametrize("material", [_pad, _hats])
+@pytest.mark.parametrize("material", [_ambient_pad, _pad_with_sixteenth_hats])
 def test_analyzer_schedules_no_beats_on_material_without_a_kick(material):
     analyzer, feed = _clocked_analyzer()
 
