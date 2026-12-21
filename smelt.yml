@@ -137,4 +137,6 @@ rules:
   docs/excess-instruction-words: {severity: error, max: 180}
   docs/excess-paragraph-words: {severity: error, max: 75}
   docs/missing-document-budget: error
+  layout/duplicate-module-prefix: error
+  layout/excess-module-name-parts: error
   modeling/prefer-domain-exception: error

@@ -97,3 +97,5 @@ Unpacking and indexing still work.
   development dependencies. Run them with `uv run smelt check`.
 - Smelt also checks the Markdown guides: each page under `docs/`, the README files
   and any new page need a word budget, and a paragraph stays within 75 words.
+- Smelt reports sibling modules that share a filename prefix and module names with
+  more than two underscore-separated parts.
