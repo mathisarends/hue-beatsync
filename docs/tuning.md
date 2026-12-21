@@ -19,6 +19,7 @@ How hard the lights hit follows how percussive the music is. On a steady beat
 the floor drops, the room goes dark between kicks, each flash lands at full
 strength in the frame its beat arrives in, and the color cuts with it. On
 ambient material the lights glide between colors and none of that applies.
+
 On Windows the stream also asks for a 1 ms system timer while it runs, so
 frames leave on time instead of up to 17 ms late.
 

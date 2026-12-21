@@ -106,6 +106,17 @@ style:
   forbidden_names:
     [common, helper, helpers, manager, managers, misc, shared, stuff, util, utils]
 
+docs:
+  markdown: [README.md, docs/*.md, hue_beatsync/**/*.md]
+  budgets:
+    README.md: 400
+    docs/design.md: 1600
+    docs/development.md: 400
+    docs/python.md: 400
+    docs/setup.md: 300
+    docs/tuning.md: 400
+    hue_beatsync/server/README.md: 850
+
 tests:
   layout: mirror
   # Exercises the package facade across several implementation modules.
@@ -124,4 +135,6 @@ rules:
   api/excess-package-import-paths: error
   api/missing-facade-export: error
   docs/excess-instruction-words: {severity: error, max: 180}
+  docs/excess-paragraph-words: {severity: error, max: 75}
+  docs/missing-document-budget: error
   modeling/prefer-domain-exception: error
