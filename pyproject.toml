@@ -38,11 +38,11 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-mock>=3.15.1",
     "ruff>=0.16.2",
-    "smelt-cli==0.31.0",
+    "smelt-cli==0.32.0",
 ]
 
 [tool.uv.sources]
-house-policy = { git = "https://github.com/mathisarends/smelt", tag = "v0.31.0", subdirectory = "policies" }
+house-policy = { git = "https://github.com/mathisarends/smelt", tag = "v0.32.0", subdirectory = "policies" }
 
 [tool.pytest.ini_options]
 minversion = "9.0"
