@@ -93,7 +93,7 @@ Unpacking and indexing still work.
 ### Changed
 
 - The HTTP API, the command line and the format of `beatsync.yml` are unchanged.
-- Development checks use Smelt 0.32.0 with the shared house policy, both locked as
+- Development checks use Smelt 0.33.0 with the shared house policy, both locked as
   development dependencies. Run them with `uv run smelt check`.
 - Smelt also checks the Markdown guides: each page under `docs/`, the README files
   and any new page need a word budget, and a paragraph stays within 75 words.
@@ -102,3 +102,5 @@ Unpacking and indexing still work.
 - Smelt reports string enums with identical members, boolean parameters that
   exclude each other, repeated inline `Annotated` parameters and mutable
   collections on frozen Pydantic models.
+- Smelt reports tests that import another test module and methods that return
+  their own instance without `Self`.
