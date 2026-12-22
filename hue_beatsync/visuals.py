@@ -61,13 +61,18 @@ class Visual(ABC):
         self._floor = options.floor
         self._presence = Envelope(*_PRESENCE_FADE)
         self._beats = _BeatTrigger(analyzer, options.lead)
+        self._beat: float | None = None
+
+    @property
+    def beat(self) -> float | None:
+        return self._beat
 
     def render(self, frame: Frame, tick: Tick) -> None:
         features = self._analyzer.features
-        beat = self._beats.take(features)
+        self._beat = self._beats.take(features)
         presence = _IDLE_PRESENCE if features.silent else 1.0
         self._presence.update(presence, tick.delta)
-        self.paint(frame, tick, features, beat=beat)
+        self.paint(frame, tick, features, beat=self._beat)
 
     @abstractmethod
     def paint(

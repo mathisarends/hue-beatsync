@@ -43,3 +43,5 @@ One flat package, `hue_beatsync/`:
 - `server/` is a small FastAPI server that owns one running `BeatSync` and
   exposes it as `start` / `stop` / `status` over HTTP, see the
   [server README](../hue_beatsync/server/README.md).
+- `lab/` replays audio offline and scores the lights against the true beats, see
+  the [feedback lab](lab.md).
