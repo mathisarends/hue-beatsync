@@ -66,7 +66,14 @@ _DECISIVE_ONSET = 3.0
 _DECISIVE_PERCUSSIVENESS = 0.5
 _PERCUSSIVENESS_ATTACK = 0.25
 _PERCUSSIVENESS_RELEASE = 3.0
-_MIN_BEAT_CONFIDENCE = 0.6
+
+_LOCK_CONFIDENCE = 0.4
+_RELEASE_CONFIDENCE = 0.2
+_DOUBT_HOLD = 4.0
+_DRUMLESS_HOLD = 15.0
+_LOCK_BEATS = 4
+_LOCK_WITHIN = 5.0
+_ON_GRID = 0.12
 
 _SILENCE_RMS = 8e-4
 _SILENCE_HYSTERESIS = 1.25
@@ -134,6 +141,7 @@ class SpectralAnalyzer:
         self._onsets = _OnsetDetector(sensitivity, frequencies)
         self._clock = clock
         self._tracker: BeatTracker | None = None
+        self._grid = _GridLock()
 
         self._features = _SILENCE
         self._elapsed = 0.0
@@ -164,7 +172,8 @@ class SpectralAnalyzer:
         energy = self._energy_follower.normalize(float(spectrum.mean()), delta)
         strength = self._onsets.feed(spectrum, self._elapsed, delta)
         tracker = self._track(delta)
-        until_next_beat = self._until_next_beat(tracker)
+        locked = self._grid.update(tracker, self._elapsed, beats=self._onsets.beats)
+        until_next_beat = tracker.until_next_beat() if locked else None
 
         self._features = AudioFeatures(
             levels=levels,
@@ -190,13 +199,6 @@ class SpectralAnalyzer:
         self._tracker.push(self._onsets.flux, delta)
         return self._tracker
 
-    def _until_next_beat(self, tracker: BeatTracker) -> float | None:
-        if tracker.confidence < _MIN_BEAT_CONFIDENCE:
-            return None
-        if self._onsets.percussiveness < _MIN_PERCUSSIVENESS:
-            return None
-        return tracker.until_next_beat()
-
     def _is_silent(self, loudness: float, delta: float) -> bool:
         gate = _SILENCE_RMS * (_SILENCE_HYSTERESIS if self._features.silent else 1.0)
         if loudness >= gate:
@@ -219,6 +221,8 @@ class SpectralAnalyzer:
         )
 
     def _decay(self, delta: float, loudness: float) -> None:
+        if self._tracker is not None:
+            self._tracker.push(0.0, delta)
         current = self._features
         fade = 0.5 ** (delta / 0.25)
         self._features = AudioFeatures(
@@ -232,6 +236,41 @@ class SpectralAnalyzer:
             loudness=loudness,
             silent=True,
         )
+
+
+class _HeardBeat(NamedTuple):
+    at: float
+    grid_error: float
+
+
+class _GridLock:
+    __slots__ = ("_beats", "_heard", "_locked", "_trusted_at")
+
+    def __init__(self) -> None:
+        self._locked = False
+        self._trusted_at = 0.0
+        self._beats = 0
+        self._heard = deque([_HeardBeat(-math.inf, 1.0)] * _LOCK_BEATS, _LOCK_BEATS)
+
+    def update(self, tracker: BeatTracker, elapsed: float, *, beats: int) -> bool:
+        if beats != self._beats:
+            self._beats = beats
+            self._heard.append(_HeardBeat(elapsed, _grid_error(tracker)))
+
+        errors = [beat.grid_error for beat in self._heard]
+        is_steady = elapsed - self._heard[0].at <= _LOCK_WITHIN
+        is_on_grid = is_steady and max(errors) <= _ON_GRID
+        if is_on_grid or tracker.confidence >= _RELEASE_CONFIDENCE:
+            self._trusted_at = elapsed
+
+        if self._locked:
+            is_doubted = elapsed - self._trusted_at >= _DOUBT_HOLD
+            is_drumless = elapsed - self._heard[-1].at >= _DRUMLESS_HOLD
+            self._locked = not (is_doubted or is_drumless)
+        else:
+            is_confident = tracker.confidence >= _LOCK_CONFIDENCE
+            self._locked = is_steady and (is_on_grid or is_confident)
+        return self._locked
 
 
 class _OnsetDetector:
@@ -327,6 +366,13 @@ def _validate_analysis_options(
         raise InvalidSettingError(
             f"edges must contain {_BAND_COUNT + 1} increasing values"
         )
+
+
+def _grid_error(tracker: BeatTracker) -> float:
+    until_next = tracker.until_next_beat()
+    if until_next is None or tracker.period is None:
+        return 1.0
+    return min(until_next, tracker.period - until_next) / tracker.period
 
 
 def _onset_weights(edges: tuple[float, ...]) -> np.ndarray:

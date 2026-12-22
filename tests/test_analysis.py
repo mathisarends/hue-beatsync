@@ -251,3 +251,67 @@ def test_analyzer_schedules_no_beats_on_material_without_a_kick(material):
 
     assert analyzer.features.next_beat_at is None
     assert analyzer.features.bpm is None
+
+
+def _kick_error(due, first_kick=0.4, interval=0.5):
+    late = (due - first_kick) % interval
+    return min(late, interval - late)
+
+
+def _kicks_against_an_equally_loud_offbeat(rate, seconds):
+    samples = np.random.default_rng(5).standard_normal(int(rate * seconds)) * 1e-4
+    time = np.arange(int(rate * 0.2)) / rate
+    kick = np.sin(2 * np.pi * 60 * time) * np.exp(-time / 0.08)
+    kick += np.sin(2 * np.pi * 200 * time) * np.exp(-time / 0.02)
+    bass = sum(np.sin(2 * np.pi * 55 * n * time) / n for n in range(1, 6)) * 0.3
+    for onset in np.arange(0.4, seconds - 0.5, 0.5):
+        for sound, at in ((kick, onset), (bass, onset + 0.25)):
+            start = int(at * rate)
+            samples[start : start + len(sound)] += sound
+    return samples.astype(np.float32)
+
+
+def test_kicks_that_land_on_the_grid_are_trusted_despite_a_loud_offbeat():
+    analyzer, feed = _clocked_analyzer()
+
+    feed(_kicks_against_an_equally_loud_offbeat(48_000, 10.0))
+
+    assert analyzer.features.beat_confidence < 0.4
+    assert _kick_error(analyzer.features.next_beat_at) < 0.03
+
+
+def _crash_into_a_pad(rate, seconds):
+    samples = _ambient_pad(rate, seconds, seed=1)
+    decay = np.exp(-np.arange(rate) / rate / 0.4)
+    crash = np.random.default_rng(1).standard_normal(rate) * decay * 0.5
+    samples[:rate] += crash.astype(np.float32)
+    return samples
+
+
+@pytest.mark.parametrize(
+    "breakdown",
+    [
+        _ambient_pad(48_000, 10.0, seed=1),
+        _crash_into_a_pad(48_000, 10.0),
+        np.zeros(5 * 48_000, dtype=np.float32),
+    ],
+    ids=["pad", "crash", "silence"],
+)
+def test_the_grid_outlasts_a_breakdown_so_the_drop_lands_on_it(breakdown):
+    analyzer, feed = _clocked_analyzer()
+    feed(_pad_with_kicks(48_000, 10.0))
+
+    feed(breakdown)
+    feed(_ambient_pad(48_000, 0.5, seed=2))
+
+    assert analyzer.features.bpm == pytest.approx(120.0, abs=1.0)
+    assert _kick_error(analyzer.features.next_beat_at) < 0.04
+
+
+def test_the_grid_is_let_go_when_the_drums_stay_away():
+    analyzer, feed = _clocked_analyzer()
+    feed(_pad_with_kicks(48_000, 8.0))
+
+    feed(_ambient_pad(48_000, 21.0, seed=1))
+
+    assert analyzer.features.next_beat_at is None

@@ -85,3 +85,23 @@ def test_tracker_moves_to_a_new_tempo():
 def test_tracker_rejects_a_hop_that_is_not_positive():
     with pytest.raises(InvalidSettingError, match="hop"):
         BeatTracker(0.0)
+
+
+def test_tracker_counts_on_through_a_break_without_drums():
+    drums = pulses(8.0, 0.5)
+    ripple = np.random.default_rng(1).random(round(12.0 / HOP)) * 0.3
+
+    tracker = track(drums, ripple)
+
+    elapsed = (len(drums) + len(ripple)) * HOP
+    assert tracker.period == pytest.approx(0.5, rel=0.01)
+    assert abs(phase_error(tracker, elapsed, 0.5)) < 3 * HOP
+
+
+def test_tracker_follows_a_track_that_simply_got_quieter():
+    loud = pulses(8.0, 0.5)
+    quiet = pulses(8.0, 60.0 / 140.0) * 0.6
+
+    tracker = track(loud, quiet)
+
+    assert 60.0 / tracker.period == pytest.approx(140.0, abs=1.5)

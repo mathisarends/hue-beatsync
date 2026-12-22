@@ -21,6 +21,10 @@ _PERIOD_PULL = 0.2
 _RELOCK_AFTER = 3
 _CONFIDENCE_SMOOTHING = 0.3
 
+_COAST_BELOW = 0.5
+_COAST_WINDOW_SECONDS = 3
+_LOUDEST_HALF_LIFE = 20.0
+
 
 class _PhaseEstimate(NamedTuple):
     offset_hops: float
@@ -52,6 +56,7 @@ class BeatTracker:
         self._anchor = 0.0
         self._disagreements = 0
         self._confidence = 0.0
+        self._loudest = 0.0
 
     @property
     def period(self) -> float | None:
@@ -82,6 +87,8 @@ class BeatTracker:
 
     def _estimate(self) -> None:
         envelope = self._recent()
+        if self._is_drumless(envelope):
+            return
         rises = np.maximum(envelope - envelope.mean(), 0.0)
         if not rises.any():
             self._confidence *= 1.0 - _CONFIDENCE_SMOOTHING
@@ -96,6 +103,17 @@ class BeatTracker:
         if self._filled < len(self._envelope):
             return self._envelope[: self._filled].copy()
         return np.roll(self._envelope, -self._cursor)
+
+    def _is_drumless(self, envelope: np.ndarray) -> bool:
+        second = round(1.0 / self._hop)
+        latest = envelope[-_COAST_WINDOW_SECONDS * second :]
+        peaks = [
+            latest[start:][:second].max() for start in range(0, len(latest), second)
+        ]
+        typical = float(np.median(peaks))
+        fade = 0.5 ** (_UPDATE_INTERVAL_SECONDS / _LOUDEST_HALF_LIFE)
+        self._loudest = max(typical, self._loudest * fade)
+        return typical < _COAST_BELOW * self._loudest
 
     def _tempo(self, rises: np.ndarray) -> float:
         rises = np.convolve(rises, _ONSET_BLUR, mode="same")
