@@ -33,6 +33,7 @@ _PRESENCE_FADE = (0.15, 1.2)
 _IDLE_PRESENCE = 0.65
 
 _BOUNCE_GAP = 0.45
+_CALM_WAVE = 0.4
 
 _BAND_COUNT = len(BAND_NAMES)
 _DEFAULT_OPTIONS = VisualOptions()
@@ -69,7 +70,7 @@ class Visual(ABC):
 
     def render(self, frame: Frame, tick: Tick) -> None:
         features = self._analyzer.features
-        self._beat = self._beats.take(features)
+        self._beat = self._beats.take(features, tick.delta)
         presence = _IDLE_PRESENCE if features.silent else 1.0
         self._presence.update(presence, tick.delta)
         self.paint(frame, tick, features, beat=self._beat)
@@ -178,7 +179,7 @@ class Pulse(Visual):
             )
 
     def _change_hue(self, percussiveness: float) -> None:
-        step = _GOLDEN_ANGLE * self._intensity
+        step = _GOLDEN_ANGLE * self._intensity * _punch(percussiveness)
         if percussiveness * self._intensity >= _HUE_SNAP_PERCUSSIVENESS:
             self._hue.jump(step)
         else:
@@ -218,9 +219,11 @@ class Sweep(Visual):
     ) -> None:
         self._spacing.advance(tick.delta)
         if beat is not None:
-            if self._background.turn(_GOLDEN_ANGLE * self._intensity):
+            punch = _punch(features.percussiveness)
+            if self._background.turn(_GOLDEN_ANGLE * self._intensity * punch):
                 self._hue = self._background.target
             strength = (0.55 + 0.45 * beat) * self._spacing.take()
+            strength *= _mix(_CALM_WAVE, 1.0, punch)
             self._waves.append(_Wave(self._hue, strength, self._start))
 
         self._advance(tick.delta)
@@ -294,7 +297,7 @@ class _BeatTrigger:
         self._seen = analyzer.features.beats
         self._shown = -math.inf
 
-    def take(self, features: AudioFeatures) -> float | None:
+    def take(self, features: AudioFeatures, delta: float) -> float | None:
         detected = features.beats != self._seen
         self._seen = features.beats
         now = self._analyzer.now()
@@ -306,7 +309,8 @@ class _BeatTrigger:
             self._shown = now
             return features.beat_strength
 
-        if now < due - self._lead or due - self._shown < 30.0 / features.bpm:
+        is_early = now + delta / 2 < due - self._lead
+        if is_early or due - self._shown < 30.0 / features.bpm:
             return None
         self._shown = due
         return features.beat_confidence

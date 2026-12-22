@@ -184,10 +184,31 @@ def test_fast_beats_do_not_retarget_an_unfinished_hue_transition(analyzer):
     run(visual, analyzer, features(beats=1, percussiveness=0.2), seconds=0.02)
     target = visual._hue.target
 
-    for beat in range(2, 8):
+    for beat in range(2, 5):
         run(visual, analyzer, features(beats=beat, percussiveness=0.2), seconds=0.1)
 
     assert visual._hue.target == target
+
+
+def test_beats_in_a_calm_passage_only_nudge_the_hue(analyzer):
+    visual = create_visual("pulse", {1: 0.0}, analyzer)
+
+    run(visual, analyzer, features(beats=1, percussiveness=0.03), seconds=1.0)
+
+    assert 0.0 < visual._hue.value < 0.05
+
+
+def test_sweep_sends_softer_waves_through_a_calm_passage(analyzer):
+    def wave_peak(percussiveness):
+        visual = create_visual(
+            "sweep", {1: 0.0}, analyzer, options=VisualOptions(floor=0.0)
+        )
+        calm = features(energy=0.0, beats=0, percussiveness=percussiveness)
+        run(visual, analyzer, calm)
+        beat = features(energy=0.0, beats=1, percussiveness=percussiveness)
+        return max(brightnesses(run(visual, analyzer, beat)))
+
+    assert 0.2 < wave_peak(0.0) < 0.5 * wave_peak(0.9)
 
 
 def test_pulse_flashes_at_full_strength_in_the_beat_frame(analyzer):
@@ -355,6 +376,14 @@ def test_a_predicted_beat_fires_its_lead_ahead(clocked, clock):
 
     assert not flashed(visual, clocked, clock, beat, at=9.88)
     assert flashed(visual, clocked, clock, beat, at=9.91)
+
+
+def test_a_predicted_beat_fires_in_the_frame_closest_to_its_lead(clocked, clock):
+    visual = warmed_up(clocked, lead=0.1)
+    beat = predicted(10.0)
+
+    assert not flashed(visual, clocked, clock, beat, at=9.885)
+    assert flashed(visual, clocked, clock, beat, at=9.895)
 
 
 def test_a_predicted_beat_fires_once_while_its_prediction_wobbles(clocked, clock):

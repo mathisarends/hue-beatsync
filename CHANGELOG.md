@@ -100,6 +100,9 @@ Unpacking and indexing still work.
 - The lights hold on to a beat once they have found it, also through a breakdown.
   On ten test tracks they now fire ahead of the beat more than 80 % of the time,
   up from about a third, and more than twice as many flashes land on it.
+- A flash fires in the frame closest to its time, 10 ms earlier on average. Lower
+  `lead` slightly if you tuned it by eye and the lights now jump ahead.
+- Colors drift in calm passages instead of stepping as far as on a hard beat.
 - The HTTP API, the command line and the format of `beatsync.yml` are unchanged.
 - Development checks use Smelt 0.33.0 with the shared house policy, both locked as
   development dependencies. Run them with `uv run smelt check`.

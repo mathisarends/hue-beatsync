@@ -116,12 +116,15 @@ do not drive the lights.
   because jumping on every beat of a fast passage looks like a strobe.
 - A beat's strength scales with the gap before it. A kick every half second hits
   fully, while sixteenth-note hi-hats only ripple.
+- The grid runs on through a breakdown. The step in hue and the strength of a wave
+  scale with the punch, so a calm passage drifts instead of cycling the wheel.
 - `Sweep` brightens its background on calm material, where no wave contrasts with
   it.
-- While the beat grid is trusted, a beat fires `lead` seconds before it is due.
-  Otherwise it fires when it is detected. Predictions wobble by a few
-  milliseconds, so a beat counts as shown when one fired for a time less than half
-  a period away.
+- While the beat grid is trusted, a beat fires in the frame closest to `lead`
+  seconds before it is due, since the first frame after that point would be half a
+  frame late on average. Otherwise it fires when it is detected. Predictions wobble
+  by a few milliseconds, so a beat counts as shown when one fired for a time less
+  than half a period away.
 
 ## Frame timing
 
