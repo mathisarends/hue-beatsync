@@ -44,6 +44,25 @@ def test_cli_rejects_invalid_percentages(capsys, flag, value):
     assert "between 0 and 100" in message
 
 
+@pytest.mark.parametrize(
+    ("flags", "palette"), [([], "vivid"), (["--palette", "warm"], "warm")]
+)
+def test_cli_passes_the_palette_to_beatsync(mocker, flags, palette):
+    sync = mocker.patch.object(cli, "BeatSync", autospec=True)
+
+    assert cli.main(["--area", "Music", *flags]) == 0
+
+    assert sync.call_args.kwargs["visual_options"].palette == palette
+
+
+def test_cli_lists_the_palettes_when_one_is_unknown(capsys):
+    with pytest.raises(SystemExit) as error:
+        cli.main(["--area", "Music", "--palette", "neon"])
+
+    assert error.value.code == 2
+    assert "sunset" in capsys.readouterr().err
+
+
 def test_cli_discovers_areas_without_starting_a_stream(mocker, capsys):
     mocker.patch.object(
         cli,

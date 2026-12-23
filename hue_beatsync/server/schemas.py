@@ -24,6 +24,7 @@ class VisualSettings(BaseModel):
     mode: str | None = None
     rate: int | None = None
     lead: float | None = Field(default=None, ge=0)
+    palette: str | None = None
     brightness: float | None = Field(default=None, ge=0, le=100)
     intensity: float | None = Field(default=None, ge=0, le=100)
 
@@ -55,6 +56,7 @@ class ResolvedVisual(BaseModel):
     mode: str = "pulse"
     rate: int = 50
     lead: float = Field(default=0.1, ge=0)
+    palette: str = "vivid"
     brightness: float = Field(default=100.0, ge=0, le=100)
     intensity: float = Field(default=100.0, ge=0, le=100)
 

@@ -1,6 +1,8 @@
+import colorsys
 from types import SimpleNamespace
 from unittest.mock import create_autospec
 
+import numpy as np
 import pytest
 from hueify.entertainment import Frame
 
@@ -111,9 +113,9 @@ def test_brightness_scales_every_frame_without_changing_colors(
 
 
 @pytest.mark.parametrize("name", visual_names())
-def test_intensity_sets_modulation_depth_at_the_selected_brightness(name, analyzer):
+def test_intensity_sets_how_far_the_lights_swing_around_a_resting_level(name, analyzer):
     positions = {1: -1.0, 2: 1.0}
-    cap = 0.8
+    rest = 0.6 * 0.8
     visuals = [
         create_visual(
             name,
@@ -132,11 +134,64 @@ def test_intensity_sets_modulation_depth_at_the_selected_brightness(name, analyz
                 visual.render(frame, SimpleNamespace(delta=0.02))
 
     assert len(set(colors(steady)[::2])) == len(set(colors(steady)[1::2])) == 1
-    assert brightnesses(steady) == pytest.approx([cap] * steady.set.call_count)
+    assert brightnesses(steady) == pytest.approx([rest] * steady.set.call_count)
     assert max(brightnesses(full)) - min(brightnesses(full)) > 0.1
     assert brightnesses(subtle) == pytest.approx(
-        [cap + 0.25 * (level - cap) for level in brightnesses(full)]
+        [rest + 0.25 * (level - rest) for level in brightnesses(full)]
     )
+
+
+def saturation(color):
+    return colorsys.rgb_to_hsv(*color)[1]
+
+
+@pytest.mark.parametrize("name", visual_names())
+def test_low_intensity_softens_the_colors(name, analyzer):
+    def garishness(intensity):
+        options = VisualOptions(intensity=intensity)
+        visual = create_visual(name, {1: -1.0, 2: 1.0}, analyzer, options=options)
+        return max(map(saturation, colors(run(visual, analyzer, features()))))
+
+    assert garishness(25) < 0.75 < 0.85 < garishness(100)
+
+
+def test_low_intensity_slows_the_color_changes(analyzer):
+    def hue_turned(intensity):
+        options = VisualOptions(intensity=intensity)
+        visual = create_visual("pulse", {1: 0.0}, analyzer, options=options)
+        start = visual._hue.value
+        for beat in range(1, 9):
+            run(visual, analyzer, features(beats=beat, percussiveness=0.3), seconds=0.5)
+        return visual._hue.value - start
+
+    assert 0.05 < hue_turned(25) < 0.1
+
+
+def test_low_intensity_keeps_sweep_waves_close_to_the_background(analyzer):
+    def sharpest_cut(intensity):
+        options = VisualOptions(intensity=intensity, floor=0.0)
+        visual = create_visual("sweep", {1: 0.0}, analyzer, options=options)
+        beat = features(energy=0.0, beats=analyzer.features.beats + 1)
+        painted = np.array(colors(run(visual, analyzer, beat)))
+        return np.abs(np.diff(painted, axis=0)).max()
+
+    assert 0 < sharpest_cut(25) < 40
+    assert sharpest_cut(100) > 100
+
+
+@pytest.mark.parametrize("name", visual_names())
+@pytest.mark.parametrize("intensity", [0, 25, 100])
+def test_every_visual_stays_within_a_warm_palette(name, intensity, analyzer):
+    options = VisualOptions(intensity=intensity, palette="warm")
+    visual = create_visual(name, {1: -1.0, 2: 1.0}, analyzer, options=options)
+    painted = []
+
+    for beat in range(1, 21):
+        painted += colors(run(visual, analyzer, features(beats=beat), seconds=0.5))
+
+    red, green, blue = np.array(painted).T
+    assert (red - green).min() > 0
+    assert (green - blue).min() > 0
 
 
 @pytest.mark.parametrize("setting", ["brightness", "intensity"])
@@ -192,10 +247,11 @@ def test_fast_beats_do_not_retarget_an_unfinished_hue_transition(analyzer):
 
 def test_beats_in_a_calm_passage_only_nudge_the_hue(analyzer):
     visual = create_visual("pulse", {1: 0.0}, analyzer)
+    start = visual._hue.value
 
     run(visual, analyzer, features(beats=1, percussiveness=0.03), seconds=1.0)
 
-    assert 0.0 < visual._hue.value < 0.05
+    assert start < visual._hue.value < start + 0.05
 
 
 def test_sweep_sends_softer_waves_through_a_calm_passage(analyzer):

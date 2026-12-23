@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from .errors import InvalidSettingError
+from .palettes import find_palette
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -14,12 +15,14 @@ class VisualOptions:
     gamma: float = 1.0
     floor: float = 0.18
     lead: float = 0.1
+    palette: str = "vivid"
     brightness: float = 100.0
     intensity: float = 100.0
 
     def __post_init__(self) -> None:
         _validate_tone_curve(self.gamma, self.floor)
         _validate_lead(self.lead)
+        find_palette(self.palette)
         _validate_percentage(self.brightness, name="brightness")
         _validate_percentage(self.intensity, name="intensity")
 

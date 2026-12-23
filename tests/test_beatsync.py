@@ -121,7 +121,7 @@ async def test_context_connects_capture_analysis_visual_and_stream(
         await sync.run()
         frame = create_autospec(Frame, instance=True)
         sync.visual.render(frame, SimpleNamespace(delta=0.02))
-        assert frame.set.call_args.kwargs["brightness_fraction"] == pytest.approx(0.35)
+        assert frame.set.call_args.kwargs["brightness_fraction"] == pytest.approx(0.21)
 
     assert sync.stream is area.stream_instance
     assert sync.visual is area.stream_instance.visual

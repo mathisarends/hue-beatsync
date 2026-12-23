@@ -12,6 +12,7 @@ from . import (
     BeatSyncError,
     VisualOptions,
     input_devices,
+    palette_names,
     visual_names,
 )
 from .areas import list_areas
@@ -66,6 +67,7 @@ async def _run(args: argparse.Namespace) -> None:
             gamma=args.gamma,
             floor=args.floor,
             lead=args.lead,
+            palette=args.palette,
             brightness=args.brightness,
             intensity=args.intensity,
         ),
@@ -88,6 +90,12 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--device",
         help="input device index or part of its name (default: system input)",
+    )
+    parser.add_argument(
+        "--palette",
+        default="vivid",
+        choices=palette_names(),
+        help="which colors the lights use",
     )
     parser.add_argument("--seconds", type=float, help="stop after this long")
     parser.add_argument(

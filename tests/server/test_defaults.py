@@ -20,6 +20,7 @@ def test_missing_file_resolves_to_builtin_defaults(tmp_path) -> None:
     assert resolved.analysis.sensitivity == 1.2
     assert resolved.visual.mode == "pulse"
     assert resolved.visual.lead == 0.1
+    assert resolved.visual.palette == "vivid"
     assert resolved.visual.brightness == resolved.visual.intensity == 100
 
 

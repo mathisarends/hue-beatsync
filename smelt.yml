@@ -16,7 +16,7 @@ architecture:
   wiring: [hue_beatsync.server.dependencies]
   layers:
     foundation:
-      modules: [hue_beatsync.errors, hue_beatsync.options]
+      modules: [hue_beatsync.errors, hue_beatsync.options, hue_beatsync.palettes]
       may_depend_on: []
     platform:
       modules: [hue_beatsync.timing]
