@@ -2,6 +2,7 @@ import math
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
+from typing import override
 
 from hueify.clip.models import EntertainmentChannel
 from hueify.entertainment import Frame, Tick
@@ -121,6 +122,7 @@ class Spectrum(Visual):
         }
         self._envelopes = {channel: Envelope(*_CALM_ENVELOPE) for channel in ordered}
 
+    @override
     def paint(
         self,
         frame: Frame,
@@ -157,6 +159,7 @@ class Pulse(Visual):
         self._spacing = _BeatSpacing()
         self._hue = _HueDrift()
 
+    @override
     def paint(
         self,
         frame: Frame,
@@ -221,6 +224,7 @@ class Sweep(Visual):
         self._spacing = _BeatSpacing()
         self._ambient = Envelope(*_CALM_ENVELOPE)
 
+    @override
     def paint(
         self,
         frame: Frame,

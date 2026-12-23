@@ -14,7 +14,7 @@ def test_palette_names_are_stable():
 
 
 def test_visual_options_reject_an_unknown_palette():
-    with pytest.raises(InvalidSettingError, match="unknown palette 'neon'.*vivid"):
+    with pytest.raises(InvalidSettingError, match=r"unknown palette 'neon'.*vivid"):
         VisualOptions(palette="neon")
 
 

@@ -59,8 +59,8 @@ async def test_list_areas_returns_stable_product_models(monkeypatch):
     result = await areas.list_areas()
 
     assert result == [
-        EntertainmentArea(str(UUID(int=5)), "Music", False, 4),
-        EntertainmentArea(str(UUID(int=6)), "Studio", True, 2),
+        EntertainmentArea(str(UUID(int=5)), "Music", active=False, channels=4),
+        EntertainmentArea(str(UUID(int=6)), "Studio", active=True, channels=2),
     ]
 
 
