@@ -28,8 +28,8 @@ frames leave on time instead of up to 17 ms late.
 Reacting to a kick always lands late: the microphone, the bridge and the lamps
 add up to about a tenth of a second. So once a steady beat has played for
 about three seconds, hue-beatsync follows its tempo and fires each flash
-`lead` seconds before the kick is due, falling back to reacting whenever the
-beat gets lost.
+`lead` seconds before the kick is due. It counts on through a breakdown, so the
+drop lands on the beat, and goes back to reacting after 15 seconds without drums.
 
 The right `lead` depends on the room. Watch a track with a plain kick: raise
 `lead` if the lights trail the kick, lower it if they jump ahead.

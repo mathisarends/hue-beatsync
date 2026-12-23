@@ -84,3 +84,7 @@ desktop.ini
 recordings/
 
 .venv-wsl/
+
+# --- Feedback lab ---
+lab-out/
+lab-tracks/

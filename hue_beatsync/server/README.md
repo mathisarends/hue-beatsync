@@ -64,6 +64,7 @@ analysis:
 visual:
   mode: pulse
   rate: 50
+  lead: 0.1
   brightness: 100
   intensity: 100
 ```
@@ -74,6 +75,8 @@ in that file. Leaving `audio.device` unset uses the default system input.
 
 `visual.brightness` caps the light output and `visual.intensity` sets how
 strongly the lights react to the music. Both are percentages from 0 to 100.
+`visual.lead` is how many seconds a flash fires ahead of its beat, see
+[Tuning the lights](../../docs/tuning.md#lead).
 
 Only the fields you pass are updated, group by group — everything else is left
 as-is:

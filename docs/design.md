@@ -35,9 +35,7 @@ Why the code does what it does, for anyone who tunes its constants.
   floor into a full light show.
 - `beats` is a cumulative counter, so slower consumers miss no onset.
   `next_beat_at` is on the analyzer's clock (`now()`, `time.monotonic` by
-  default). It is set together with `bpm`, only while the beat grid is trusted
-  and the material is percussive. Hi-hats and pads have a grid too, but nothing
-  worth scheduling.
+  default). It is set together with `bpm`, only while the beat grid is trusted.
 
 ### Onset detection
 
@@ -78,8 +76,21 @@ do not drive the lights.
 - The grid is pulled toward each estimate and jumps only after three in a row
   disagree with it, so a fill or a missing kick does not throw it off.
 - Confidence is how far the beat stands out from both its offbeat and the
-  average, since noise has a best offset too. A steady kick scores near one,
-  sixteenth-note hi-hats near zero.
+  average, since noise has a best offset too. A lone steady kick scores near one,
+  but a full house mix only 0.3 to 0.6, because its snares, hats and bass fill the
+  gaps.
+- The grid is trusted once four beats were detected within five seconds, and either
+  the confidence reaches 0.4 or all four lie on the grid. Dry drums need the latter:
+  an offbeat bass as loud as the kick keeps their confidence near 0.1. Pads and
+  most hi-hats have a grid too, but never get four beats together.
+- Losing it takes much more than gaining it: four seconds below 0.2, or 15 seconds
+  without a detected beat. A shaky grid still beats reacting, which is always
+  late. Demanding 0.6 throughout, as before, threw a correct tempo away 70 % of
+  the time on real tracks, and flashes alternated between early and late.
+- While the onsets stay below half of their recent strength, the tracker counts on
+  at its last tempo. A pad would otherwise pull the grid to wherever its noise
+  peaks, up to half a beat away by the time of the drop. The strength is the median
+  of the peaks of three seconds, so a lone crash is no beat.
 
 ## Visuals
 
@@ -105,12 +116,15 @@ do not drive the lights.
   because jumping on every beat of a fast passage looks like a strobe.
 - A beat's strength scales with the gap before it. A kick every half second hits
   fully, while sixteenth-note hi-hats only ripple.
+- The grid runs on through a breakdown. The step in hue and the strength of a wave
+  scale with the punch, so a calm passage drifts instead of cycling the wheel.
 - `Sweep` brightens its background on calm material, where no wave contrasts with
   it.
-- While the beat grid is trusted, a beat fires `lead` seconds before it is due.
-  Otherwise it fires when it is detected. Predictions wobble by a few
-  milliseconds, so a beat counts as shown when one fired for a time less than half
-  a period away.
+- While the beat grid is trusted, a beat fires in the frame closest to `lead`
+  seconds before it is due, since the first frame after that point would be half a
+  frame late on average. Otherwise it fires when it is detected. Predictions wobble
+  by a few milliseconds, so a beat counts as shown when one fired for a time less
+  than half a period away.
 
 ## Frame timing
 

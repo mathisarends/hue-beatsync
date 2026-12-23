@@ -5,6 +5,9 @@ project:
   root_packages: [hue_beatsync, examples]
   source_roots: ['.']
   test_roots: [tests]
+  exclude:
+    - path: scripts/reference_beats.py
+      reason: Standalone script with its own PyTorch environment.
 
 architecture:
   import_graph:
@@ -49,6 +52,10 @@ architecture:
       modules: [hue_beatsync.server]
       may_depend_on: [audio, bridge, foundation, sync]
       third_party: {allow: [dishka, fastapi, hueify, pydantic, uvicorn, yaml]}
+    lab:
+      modules: [hue_beatsync.lab]
+      may_depend_on: [audio, foundation, signal, visuals]
+      third_party: {allow: [hueify, matplotlib, numpy, soundfile]}
     examples:
       modules: [examples]
       may_depend_on: [command]
@@ -62,8 +69,12 @@ architecture:
       only: [hue_beatsync.server.main, hue_beatsync.server.routes]
     pydantic:
       only: [hue_beatsync.server.schemas]
+    matplotlib:
+      only: [hue_beatsync.lab.timeline]
     sounddevice:
       only: [hue_beatsync.audio.sounddevice]
+    soundfile:
+      only: [hue_beatsync.lab.files]
     uvicorn:
       only: [hue_beatsync.server.__main__]
     yaml:
@@ -73,6 +84,8 @@ architecture:
     extras:
       sounddevice:
         imports: [sounddevice]
+      lab:
+        imports: [matplotlib, soundfile]
   packages:
     - match: hue_beatsync
       public: ['.', areas, cli, diagnostics, server, server.**]
@@ -112,6 +125,7 @@ docs:
     README.md: 400
     docs/design.md: 1600
     docs/development.md: 400
+    docs/lab.md: 600
     docs/python.md: 400
     docs/setup.md: 300
     docs/tuning.md: 400

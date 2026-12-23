@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 sounddevice = ["sounddevice>=0.5.2"]
+lab = ["matplotlib>=3.10", "soundfile>=0.13"]
 
 [project.scripts]
 hue-beatsync = "hue_beatsync.cli:main"
