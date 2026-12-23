@@ -87,6 +87,16 @@ report = await diagnose_audio(duration_seconds=5.0, interval_seconds=0.1)
 report.duration_seconds
 ```
 
+`SoundDeviceCapture` takes `exclusive` and `gain` by keyword only:
+
+```python
+# before
+SoundDeviceCapture(device, analyzer.feed, 512, True, 2.0)
+
+# after
+SoundDeviceCapture(device, analyzer.feed, 512, exclusive=True, gain=2.0)
+```
+
 `SpectralAnalyzer.bands` returns `FrequencyBand(low_hz, high_hz)` named tuples.
 Unpacking and indexing still work.
 

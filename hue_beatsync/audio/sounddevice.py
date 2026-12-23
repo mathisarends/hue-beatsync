@@ -76,6 +76,7 @@ class SoundDeviceCapture:
         device: AudioDevice,
         listener: BlockListener,
         block_size: int = _DEFAULT_BLOCK_SIZE,
+        *,
         exclusive: bool = False,
         gain: float = 1.0,
     ) -> None:
