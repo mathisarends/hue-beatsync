@@ -21,6 +21,7 @@ from .errors import (
     SyncStateError,
 )
 from .options import AnalysisOptions, VisualOptions
+from .palettes import palette_names
 from .visuals import (
     Pulse,
     Spectrum,
@@ -55,6 +56,7 @@ __all__ = [
     "channel_positions",
     "create_visual",
     "input_devices",
+    "palette_names",
     "resolve_device",
     "visual_names",
 ]

@@ -95,6 +95,10 @@ Unpacking and indexing still work.
 - The feedback lab, `python -m hue_beatsync.lab`, replays audio offline and scores
   the lights against the true beats, see `docs/lab.md`.
 - `lead` can be set through the server and in `beatsync.yml`, under `visual`.
+- `palette` limits the lights to one range of colors: `vivid`, `warm`, `sunset` or
+  `ocean`. `vivid` is the default and looks like before. It is available as
+  `--palette`, in `VisualOptions` and through the server. `palette_names()` lists
+  the choices.
 
 ### Changed
 
@@ -104,8 +108,8 @@ Unpacking and indexing still work.
 - A flash fires in the frame closest to its time, 10 ms earlier on average. Lower
   `lead` slightly if you tuned it by eye and the lights now jump ahead.
 - Colors drift in calm passages instead of stepping as far as on a hard beat.
-- Apart from the new `lead`, the HTTP API, the command line and the format of
-  `beatsync.yml` are unchanged.
+- Apart from the new `lead` and `palette`, the HTTP API, the command line and the
+  format of `beatsync.yml` are unchanged.
 - Development checks use Smelt 0.33.0 with the shared house policy, both locked as
   development dependencies. Run them with `uv run smelt check`.
 - Smelt also checks the Markdown guides: each page under `docs/`, the README files

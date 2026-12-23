@@ -34,6 +34,7 @@ Stop it with Ctrl+C. [Audio inputs, Windows and wheel install](docs/setup.md)
 | --- | --- |
 | `--mode` | Light show: `spectrum`, `pulse` or `sweep` |
 | `--device` | Audio input, by index or name from `--list-devices` |
+| `--palette` | Which colors: `vivid`, `warm`, `sunset` or `ocean` |
 | `--brightness` | Caps light output, 0–100 |
 | `--intensity` | How strongly the lights react to the audio, 0–100 |
 | `--lead` | Raise it if the lights trail the kick, lower it if they jump ahead |

@@ -1,16 +1,15 @@
-import colorsys
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from hueify.clip.models import EntertainmentChannel
-from hueify.color import RGB
 from hueify.entertainment import Frame, Tick
 
 from .analysis import BAND_NAMES, AudioFeatures, SpectralAnalyzer
 from .errors import InvalidSettingError
 from .options import VisualOptions
+from .palettes import Rgb, find_palette
 from .smoothing import Envelope
 
 _BAND_HUES = (0.0, 0.08, 0.30, 0.52, 0.75)
@@ -56,6 +55,7 @@ class Visual(ABC):
             raise InvalidSettingError("at least one channel position is required")
         self._brightness_limit = options.brightness / 100.0
         self._intensity = options.intensity / 100.0
+        self._palette = find_palette(options.palette)
         self._positions = dict(positions)
         self._analyzer = analyzer
         self._gamma = options.gamma
@@ -91,6 +91,9 @@ class Visual(ABC):
         floor = self._floor * (1.0 - _PUNCH_FLOOR_DIP * punch)
         reactive = (floor + (1.0 - floor) * shaped) * self._presence.value
         return self._brightness_limit * _mix(reactive, 1.0, 1.0 - self._intensity)
+
+    def _color(self, hue: float, whiteness: float = 0.0) -> Rgb:
+        return self._palette.color(hue, softness=whiteness * self._intensity)
 
 
 class Spectrum(Visual):
@@ -129,7 +132,7 @@ class Spectrum(Visual):
             brightness = self._shape(
                 envelope.update(level, tick.delta), _punch(features.percussiveness)
             )
-            frame.set(channel, _hsv(hue), brightness_fraction=brightness)
+            frame.set(channel, self._color(hue), brightness_fraction=brightness)
 
 
 class Pulse(Visual):
@@ -170,11 +173,11 @@ class Pulse(Visual):
         brightness = self._shape(min(level * sustain + flash * _FLASH_GAIN, 1.0), punch)
 
         hue = self._hue.advance(tick.delta * self._intensity)
-        saturation = 1.0 - 0.25 * features.centroid * self._intensity
+        whiteness = 0.25 * features.centroid
         for channel, x in self._positions.items():
             frame.set(
                 channel,
-                _hsv(hue + x * 0.05, saturation),
+                self._color(hue + x * 0.05, whiteness),
                 brightness_fraction=brightness,
             )
 
@@ -233,7 +236,7 @@ class Sweep(Visual):
         ambient = self._ambient.update(features.energy * glow, tick.delta)
         base_hue = self._background.advance(tick.delta * self._intensity)
         base_hue += 0.5 * self._intensity
-        saturation = 1.0 - 0.2 * features.centroid * self._intensity
+        whiteness = 0.2 * features.centroid
 
         for channel, x in self._positions.items():
             hue, level = base_hue, ambient
@@ -243,7 +246,7 @@ class Sweep(Visual):
                     hue, level = wave.hue, contribution
             frame.set(
                 channel,
-                _hsv(hue, saturation),
+                self._color(hue, whiteness),
                 brightness_fraction=self._shape(level, _punch(features.percussiveness)),
             )
 
@@ -373,11 +376,6 @@ def _tune(envelope: Envelope, percussiveness: float) -> None:
     punchy_attack, punchy_release = _PUNCHY_ENVELOPE
     envelope.attack = _mix(calm_attack, punchy_attack, percussiveness)
     envelope.release = _mix(calm_release, punchy_release, percussiveness)
-
-
-def _hsv(hue: float, saturation: float = 1.0, value: float = 1.0) -> RGB:
-    red, green, blue = colorsys.hsv_to_rgb(hue % 1.0, saturation, value)
-    return (round(red * 255), round(green * 255), round(blue * 255))
 
 
 def _punch(percussiveness: float) -> float:

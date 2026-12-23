@@ -65,7 +65,12 @@ async def test_start_forwards_resolved_settings_and_stop_cleans_up(
             max_frequency=12_000,
         ),
         visual=ResolvedVisual(
-            mode="sweep", rate=30, lead=0.15, brightness=30, intensity=80
+            mode="sweep",
+            rate=30,
+            lead=0.15,
+            palette="warm",
+            brightness=30,
+            intensity=80,
         ),
     )
     manager = BeatSyncManager()
@@ -85,7 +90,12 @@ async def test_start_forwards_resolved_settings_and_stop_cleans_up(
         "gain": 1.4,
         "analysis_options": AnalysisOptions(sensitivity=1.5, max_frequency=12_000),
         "visual_options": VisualOptions(
-            gamma=0.9, floor=0.2, lead=0.15, brightness=30, intensity=80
+            gamma=0.9,
+            floor=0.2,
+            lead=0.15,
+            palette="warm",
+            brightness=30,
+            intensity=80,
         ),
     }
 

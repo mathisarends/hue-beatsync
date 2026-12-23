@@ -75,6 +75,7 @@ class BeatSyncManager(SyncManager):
                     gamma=settings.analysis.gamma,
                     floor=settings.analysis.floor,
                     lead=settings.visual.lead,
+                    palette=settings.visual.palette,
                     brightness=settings.visual.brightness,
                     intensity=settings.visual.intensity,
                 ),

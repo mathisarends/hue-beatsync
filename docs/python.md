@@ -29,8 +29,9 @@ beatsync = BeatSync(
 )
 ```
 
-`VisualOptions` also takes `intensity`, `gamma`, and `lead`. Its `floor` defaults
-to 0.18, while a `BeatSync` without `visual_options` uses 0.12.
+`VisualOptions` also takes `palette`, `intensity`, `gamma`, and `lead`. Its `floor`
+defaults to 0.18, while a `BeatSync` without `visual_options` uses 0.12.
+`palette_names()` returns the palettes.
 
 `BeatSync` creates and closes the Hue client, entertainment stream, and audio
 capture inside its context manager. Every error it raises itself derives from

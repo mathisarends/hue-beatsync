@@ -9,6 +9,17 @@ use `--brightness 20 --intensity 100`. For a brighter room with gentler
 changes, try `--brightness 80 --intensity 25`. At zero intensity the lights
 hold a steady color.
 
+## Palette
+
+`--palette` picks the colors, in any mode:
+
+| Palette | Colors |
+| --- | --- |
+| `vivid` | The whole color wheel, the default |
+| `warm` | Amber, ember and candlelight |
+| `sunset` | Orange, coral, pink and violet |
+| `ocean` | Turquoise, azure and indigo |
+
 ## How the lights react
 
 `floor` sets the minimum level for ambient passages before intensity and

@@ -10,10 +10,8 @@ Why the code does what it does, for anyone who tunes its constants.
   device's WASAPI entry, and fails if another application holds the device open.
 - Automatic gain control runs in that same chain, so an exclusive stream is raw
   hardware output, often 30 to 50 dB quieter than the shared one. `gain`
-  compensates. It depends on the microphone, so there is no safe default other
-  than 1. Measure the device first and pick a multiplier that clears the
-  analyzer's silence threshold with headroom without clipping the loudest music
-  you expect.
+  compensates. Measure the device and pick one that clears the silence threshold
+  without clipping loud music.
 - `latency` estimates the seconds between a sound and the arrival of its block.
   `dropouts` counts input overflows, a sign that the analysis is too slow.
 - PortAudio cannot propagate an error out of its callback. The capture stores it
@@ -83,14 +81,13 @@ do not drive the lights.
   the confidence reaches 0.4 or all four lie on the grid. Dry drums need the latter:
   an offbeat bass as loud as the kick keeps their confidence near 0.1. Pads and
   most hi-hats have a grid too, but never get four beats together.
-- Losing it takes much more than gaining it: four seconds below 0.2, or 15 seconds
-  without a detected beat. A shaky grid still beats reacting, which is always
-  late. Demanding 0.6 throughout, as before, threw a correct tempo away 70 % of
-  the time on real tracks, and flashes alternated between early and late.
+- Losing it takes longer: four seconds below 0.2, or 15 seconds without a detected
+  beat. A shaky grid still beats reacting. Demanding 0.6 throughout threw a correct
+  tempo away 70 % of the time on real tracks.
 - While the onsets stay below half of their recent strength, the tracker counts on
   at its last tempo. A pad would otherwise pull the grid to wherever its noise
-  peaks, up to half a beat away by the time of the drop. The strength is the median
-  of the peaks of three seconds, so a lone crash is no beat.
+  peaks, up to half a beat off at the drop. The strength is a median over three
+  seconds, so a lone crash is no beat.
 
 ## Visuals
 
@@ -98,7 +95,9 @@ do not drive the lights.
   reads as off. `floor` lifts the whole range. Percussive music lowers the floor
   again, because a hit only reads as one when the room goes dark between hits.
 - Silence settles at a reduced presence instead of black, which would look as if
-  the entertainment stream had stopped.
+  the stream had stopped.
+- A palette is a loop of colors that soften into its own white. A neutral white
+  would turn candlelight into office light.
 - Attack and release follow the percussiveness. A short attack makes a kick land,
   but turns spectral noise into flicker on ambient material.
 - A plain four-on-the-floor kick measures only about 0.55 percussive, so the full
@@ -116,15 +115,14 @@ do not drive the lights.
   because jumping on every beat of a fast passage looks like a strobe.
 - A beat's strength scales with the gap before it. A kick every half second hits
   fully, while sixteenth-note hi-hats only ripple.
-- The grid runs on through a breakdown. The step in hue and the strength of a wave
-  scale with the punch, so a calm passage drifts instead of cycling the wheel.
+- The step in hue and the strength of a wave scale with the punch, so a breakdown
+  drifts instead of cycling the wheel.
 - `Sweep` brightens its background on calm material, where no wave contrasts with
   it.
 - While the beat grid is trusted, a beat fires in the frame closest to `lead`
-  seconds before it is due, since the first frame after that point would be half a
-  frame late on average. Otherwise it fires when it is detected. Predictions wobble
-  by a few milliseconds, so a beat counts as shown when one fired for a time less
-  than half a period away.
+  seconds before it is due, since the next one would be half a frame late on
+  average. Otherwise it fires when it is detected. Predictions wobble, so a beat
+  counts as shown when one fired less than half a period away.
 
 ## Frame timing
 

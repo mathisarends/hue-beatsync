@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import create_autospec
 
+import numpy as np
 import pytest
 from hueify.entertainment import Frame
 
@@ -137,6 +138,21 @@ def test_intensity_sets_modulation_depth_at_the_selected_brightness(name, analyz
     assert brightnesses(subtle) == pytest.approx(
         [cap + 0.25 * (level - cap) for level in brightnesses(full)]
     )
+
+
+@pytest.mark.parametrize("name", visual_names())
+@pytest.mark.parametrize("intensity", [0, 25, 100])
+def test_every_visual_stays_within_a_warm_palette(name, intensity, analyzer):
+    options = VisualOptions(intensity=intensity, palette="warm")
+    visual = create_visual(name, {1: -1.0, 2: 1.0}, analyzer, options=options)
+    painted = []
+
+    for beat in range(1, 21):
+        painted += colors(run(visual, analyzer, features(beats=beat), seconds=0.5))
+
+    red, green, blue = np.array(painted).T
+    assert (red - green).min() > 0
+    assert (green - blue).min() > 0
 
 
 @pytest.mark.parametrize("setting", ["brightness", "intensity"])

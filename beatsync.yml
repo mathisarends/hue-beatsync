@@ -10,5 +10,6 @@ visual:
   mode: pulse
   rate: 50
   lead: 0.1
+  palette: vivid
   brightness: 100
   intensity: 100
