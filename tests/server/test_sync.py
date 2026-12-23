@@ -142,7 +142,7 @@ async def test_stop_rejects_when_no_sync_is_running() -> None:
 
 @pytest.mark.parametrize("fails", [False, True])
 async def test_completed_stream_releases_its_context_and_can_restart(
-    beatsyncs: list[FakeBeatSync], fails: bool
+    beatsyncs: list[FakeBeatSync], *, fails: bool
 ) -> None:
     manager = BeatSyncManager()
     await manager.start(ResolvedSettings(area="Office"))

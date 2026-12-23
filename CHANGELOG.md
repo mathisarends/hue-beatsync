@@ -87,6 +87,16 @@ report = await diagnose_audio(duration_seconds=5.0, interval_seconds=0.1)
 report.duration_seconds
 ```
 
+`SoundDeviceCapture` takes `exclusive` and `gain` by keyword only:
+
+```python
+# before
+SoundDeviceCapture(device, analyzer.feed, 512, True, 2.0)
+
+# after
+SoundDeviceCapture(device, analyzer.feed, 512, exclusive=True, gain=2.0)
+```
+
 `SpectralAnalyzer.bands` returns `FrequencyBand(low_hz, high_hz)` named tuples.
 Unpacking and indexing still work.
 
@@ -114,8 +124,10 @@ Unpacking and indexing still work.
   in a bright room. At 100, the default, nothing changes.
 - Apart from the new `lead` and `palette`, the HTTP API, the command line and the
   format of `beatsync.yml` are unchanged.
-- Development checks use Smelt 0.33.0 with the shared house policy, both locked as
-  development dependencies. Run them with `uv run smelt check`.
+- Development checks use Smelt 0.34.0 with the shared house policy, both locked as
+  development dependencies. Its Smelt and Ruff settings are checked in as
+  `smelt.base.yml` and `ruff.base.toml`. Run them with `uv run smelt check` and
+  `uv run ruff check`.
 - Smelt also checks the Markdown guides: each page under `docs/`, the README files
   and any new page need a word budget, and a paragraph stays within 75 words.
 - Smelt reports sibling modules that share a filename prefix and module names with

@@ -6,9 +6,27 @@ import pytest
 
 from hue_beatsync import AudioDevice, AudioFeatures, InvalidSettingError, diagnostics
 
-SILENT = AudioFeatures((0.0,) * 5, 0.0, 0.5, 4, 0.0, 0.0, None, 0.0, True)
+SILENT = AudioFeatures(
+    levels=(0.0,) * 5,
+    energy=0.0,
+    centroid=0.5,
+    beats=4,
+    beat_strength=0.0,
+    percussiveness=0.0,
+    bpm=None,
+    loudness=0.0,
+    silent=True,
+)
 ACTIVE = AudioFeatures(
-    (0.2, 0.4, 0.6, 0.8, 1.0), 0.7, 0.6, 6, 0.8, 0.5, 120.0, 0.03, False
+    levels=(0.2, 0.4, 0.6, 0.8, 1.0),
+    energy=0.7,
+    centroid=0.6,
+    beats=6,
+    beat_strength=0.8,
+    percussiveness=0.5,
+    bpm=120.0,
+    loudness=0.03,
+    silent=False,
 )
 
 

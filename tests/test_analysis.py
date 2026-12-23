@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 import numpy as np
 import pytest
 
@@ -11,7 +13,7 @@ from hue_beatsync import (
 
 def test_band_edges_are_logarithmic():
     edges = band_edges(top=960.0, bottom=30.0)
-    ratios = [high / low for low, high in zip(edges[:-1], edges[1:], strict=True)]
+    ratios = [high / low for low, high in pairwise(edges)]
 
     assert len(edges) == 6
     assert ratios == pytest.approx([2.0] * 5)
@@ -60,7 +62,17 @@ def test_tone_publishes_normalized_features():
 
 
 def test_audio_features_resolves_named_level():
-    features = AudioFeatures((1, 2, 3, 4, 5), 0, 0, 0, 0, 0, None, 0, False)
+    features = AudioFeatures(
+        levels=(1, 2, 3, 4, 5),
+        energy=0,
+        centroid=0,
+        beats=0,
+        beat_strength=0,
+        percussiveness=0,
+        bpm=None,
+        loudness=0,
+        silent=False,
+    )
 
     assert features.level("high mid") == 4
 

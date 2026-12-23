@@ -145,7 +145,7 @@ class BeatSync:
             await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _wait_for_capture_failure(self) -> BaseException:
-        while self.capture.failure is None:
+        while self.capture.failure is None:  # noqa: ASYNC110 -- set by audio thread
             await asyncio.sleep(_FAILURE_POLL_INTERVAL_SECONDS)
         return self.capture.failure
 

@@ -67,7 +67,7 @@ def test_cli_discovers_areas_without_starting_a_stream(mocker, capsys):
     mocker.patch.object(
         cli,
         "list_areas",
-        return_value=[EntertainmentArea("area-id", "Music", False, 2)],
+        return_value=[EntertainmentArea("area-id", "Music", active=False, channels=2)],
     )
     sync = mocker.patch.object(cli, "BeatSync")
 
