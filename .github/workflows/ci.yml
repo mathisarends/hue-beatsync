@@ -34,25 +34,11 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-extras --dev
 
-      - name: Lint
-        run: uv run --no-sync ruff check .
-
-      - name: Check formatting
-        run: uv run --no-sync ruff format --check .
-
       - name: Test
         run: uv run --no-sync pytest
 
-  smelt:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v4
-
-      - name: Check Python architecture and tests
-        run: uv run --locked --only-group dev smelt check --strict-coverage --fail-on warning --format github
+  style:
+    uses: mathisarends/smelt/.github/workflows/style.yml@v0.34.0
 
   windows-wheel:
     runs-on: windows-latest

@@ -1,5 +1,5 @@
 version: 4
-extends: [pkg:house_policy/base.yml]
+extends: [smelt.base.yml]
 
 project:
   root_packages: [hue_beatsync, examples]
