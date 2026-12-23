@@ -14,6 +14,7 @@ from .smoothing import Envelope
 
 _BAND_HUES = (0.0, 0.08, 0.30, 0.52, 0.75)
 _GOLDEN_ANGLE = 0.381966
+_FIRST_HUE = 0.08
 
 _CALM_ENVELOPE = (0.12, 0.9)
 _PUNCHY_ENVELOPE = (0.045, 0.35)
@@ -27,6 +28,9 @@ _PUNCH_FLOOR_DIP = 0.7
 
 _HUE_TURNS_PER_SECOND = 0.35
 _HUE_SNAP_PERCUSSIVENESS = 0.4
+
+_RESTING_LEVEL = 0.6
+_RESTING_SOFTNESS = 0.4
 
 _PRESENCE_FADE = (0.15, 1.2)
 _IDLE_PRESENCE = 0.65
@@ -90,10 +94,15 @@ class Visual(ABC):
         shaped = min(max(level, 0.0), 1.0) ** self._gamma
         floor = self._floor * (1.0 - _PUNCH_FLOOR_DIP * punch)
         reactive = (floor + (1.0 - floor) * shaped) * self._presence.value
-        return self._brightness_limit * _mix(reactive, 1.0, 1.0 - self._intensity)
+        level = _mix(_RESTING_LEVEL, reactive, self._intensity)
+        return self._brightness_limit * level
 
     def _color(self, hue: float, whiteness: float = 0.0) -> Rgb:
-        return self._palette.color(hue, softness=whiteness * self._intensity)
+        softness = _mix(_RESTING_SOFTNESS, whiteness, self._intensity)
+        return self._palette.color(hue, softness=softness)
+
+    def _pace(self, delta: float) -> float:
+        return delta * self._intensity**2
 
 
 class Spectrum(Visual):
@@ -172,7 +181,7 @@ class Pulse(Visual):
         sustain = _mix(0.95, _PUNCH_SUSTAIN, punch)
         brightness = self._shape(min(level * sustain + flash * _FLASH_GAIN, 1.0), punch)
 
-        hue = self._hue.advance(tick.delta * self._intensity)
+        hue = self._hue.advance(self._pace(tick.delta))
         whiteness = 0.25 * features.centroid
         for channel, x in self._positions.items():
             frame.set(
@@ -207,7 +216,7 @@ class Sweep(Visual):
         self._end = max(span) + self._width
         self._speed = (self._end - self._start) / travel
         self._waves: list[_Wave] = []
-        self._hue = 0.0
+        self._hue = _FIRST_HUE
         self._background = _HueDrift()
         self._spacing = _BeatSpacing()
         self._ambient = Envelope(*_CALM_ENVELOPE)
@@ -234,7 +243,7 @@ class Sweep(Visual):
         glow = _mix(0.75, 0.15, features.percussiveness)
         _tune(self._ambient, features.percussiveness)
         ambient = self._ambient.update(features.energy * glow, tick.delta)
-        base_hue = self._background.advance(tick.delta * self._intensity)
+        base_hue = self._background.advance(self._pace(tick.delta))
         base_hue += 0.5 * self._intensity
         whiteness = 0.2 * features.centroid
 
@@ -243,7 +252,8 @@ class Sweep(Visual):
             for wave in self._waves:
                 contribution = wave.strength * _falloff(x - wave.position, self._width)
                 if contribution > level:
-                    hue, level = wave.hue, contribution
+                    contrast = _turns_between(base_hue, wave.hue) * self._intensity
+                    hue, level = base_hue + contrast, contribution
             frame.set(
                 channel,
                 self._color(hue, whiteness),
@@ -341,8 +351,8 @@ class _HueDrift:
         if rate <= 0:
             raise InvalidSettingError("rate must be positive")
         self._rate = rate
-        self.value = 0.0
-        self.target = 0.0
+        self.value = _FIRST_HUE
+        self.target = _FIRST_HUE
 
     def turn(self, amount: float) -> bool:
         if self.value != self.target:
@@ -355,7 +365,7 @@ class _HueDrift:
         self.value = self.target
 
     def advance(self, delta: float) -> float:
-        distance = (self.target - self.value + 0.5) % 1.0 - 0.5
+        distance = _turns_between(self.value, self.target)
         step = self._rate * delta
         if abs(distance) <= step:
             self.value = self.target
@@ -376,6 +386,10 @@ def _tune(envelope: Envelope, percussiveness: float) -> None:
     punchy_attack, punchy_release = _PUNCHY_ENVELOPE
     envelope.attack = _mix(calm_attack, punchy_attack, percussiveness)
     envelope.release = _mix(calm_release, punchy_release, percussiveness)
+
+
+def _turns_between(first: float, second: float) -> float:
+    return (second - first + 0.5) % 1.0 - 0.5
 
 
 def _punch(percussiveness: float) -> float:

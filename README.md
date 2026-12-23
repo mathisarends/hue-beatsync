@@ -40,7 +40,8 @@ Stop it with Ctrl+C. [Audio inputs, Windows and wheel install](docs/setup.md)
 | `--lead` | Raise it if the lights trail the kick, lower it if they jump ahead |
 
 Brightness and intensity work independently, so `--brightness 20` keeps the
-full beat response for a late-night session. `--help` lists every option.
+full beat response for a late-night session. For dinner, try
+`--palette warm --intensity 25`. `--help` lists every option.
 
 ## Server
 

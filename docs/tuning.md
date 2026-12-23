@@ -5,9 +5,11 @@
 `--brightness` caps light output and `--intensity` sets how strongly the
 lights react to the audio. Both work in any mode, take values from 0 to 100
 and default to 100. For a late-night session with the full beat response,
-use `--brightness 20 --intensity 100`. For a brighter room with gentler
-changes, try `--brightness 80 --intensity 25`. At zero intensity the lights
-hold a steady color.
+use `--brightness 20 --intensity 100`.
+
+Less intensity means smaller swings, softer colors and slower color changes. The
+lights settle around 60 % of the cap, about as bright as `pulse` is on average at
+full intensity. At zero intensity they hold a steady color.
 
 ## Palette
 
@@ -19,6 +21,9 @@ hold a steady color.
 | `warm` | Amber, ember and candlelight |
 | `sunset` | Orange, coral, pink and violet |
 | `ocean` | Turquoise, azure and indigo |
+
+For dinner, try `--palette warm --intensity 25`, and lower `--brightness` to
+taste.
 
 ## How the lights react
 

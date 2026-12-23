@@ -96,6 +96,10 @@ do not drive the lights.
   again, because a hit only reads as one when the room goes dark between hits.
 - Silence settles at a reduced presence instead of black, which would look as if
   the stream had stopped.
+- `intensity` mixes the reaction with a steady 60 %, `Pulse`'s average at full
+  intensity. Mixing with full brightness made calm settings the most glaring. The
+  colors slow down with its square, since a linear 25 % crossed the wheel every 20
+  seconds.
 - A palette is a loop of colors that soften into its own white. A neutral white
   would turn candlelight into office light.
 - Attack and release follow the percussiveness. A short attack makes a kick land,
