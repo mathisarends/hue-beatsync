@@ -1,5 +1,5 @@
-version: 4
-extends: [smelt.base.yml]
+version: 5
+extends: [.smelt/base.yml]
 
 project:
   root_packages: [hue_beatsync, examples]
@@ -17,10 +17,8 @@ architecture:
   layers:
     foundation:
       modules: [hue_beatsync.errors, hue_beatsync.options, hue_beatsync.palettes]
-      may_depend_on: []
     platform:
       modules: [hue_beatsync.timing]
-      may_depend_on: []
     signal:
       modules: [hue_beatsync.analysis, hue_beatsync.smoothing, hue_beatsync.tempo]
       may_depend_on: [foundation]
@@ -110,14 +108,12 @@ architecture:
       min_imports_to_bundle: 2
       test_access: mirrored
 
-
 style:
   # FastAPI publishes these docstrings in the OpenAPI schema.
   docstring_readers: [pydantic.BaseModel]
   errors: {base: hue_beatsync.errors.BeatSyncError}
   file_naming: {compose_basename: compose}
-  forbidden_names:
-    [common, helper, helpers, manager, managers, misc, shared, stuff, util, utils]
+  forbidden_names: {extend: [manager, managers]}
 
 docs:
   markdown: [README.md, docs/*.md, hue_beatsync/**/*.md]
@@ -141,9 +137,6 @@ tests:
     - tests/test_tempo.py
 
 rules:
-  api/excess-package-import-paths: error
-  api/missing-facade-export: error
-  docs/excess-instruction-words: {severity: error, max: 180}
-  docs/excess-paragraph-words: {severity: error, max: 75}
-  docs/missing-document-budget: error
-  modeling/prefer-domain-exception: error
+  docs/excess-instruction-words: {max: 180}
+  docs/excess-paragraph-words: {max: 75}
+  docs/missing-document-budget: on
