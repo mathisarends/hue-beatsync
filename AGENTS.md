@@ -17,6 +17,5 @@ Smelt enforces most conventions (`smelt.yml`). These need judgment:
 - Record breaking changes in `CHANGELOG.md` with before and after.
 - Commit completed changes in small, coherent steps when working across multiple
   concerns.
-- Before editing Python, run `uv run smelt context <path> --guide` for the file
-  and its tests. Afterwards run
-  `uv run smelt check --changed --strict-coverage --fail-on warning`.
+- After editing Python, run `uv run smelt check --changed` and fix the findings.
+  Before you finish, `uv run smelt verify` must pass.

@@ -22,7 +22,6 @@ class ManagerProvider(Provider):
                 await manager.stop()
 
     @provide
-    # smelt: ignore-next[dishka/redundant-provider] -- Dishka cannot inject the path.
     def defaults_store(self) -> DefaultsStore:
         return YmlDefaultsStore()
 
