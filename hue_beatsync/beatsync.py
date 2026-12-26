@@ -115,12 +115,14 @@ class BeatSync:
             raise SyncStateError("use 'async with BeatSync(...)' before calling run()")
 
         self._running = True
+        deadline = asyncio.timeout(seconds)
         try:
             try:
-                async with asyncio.timeout(seconds):
+                async with deadline:
                     await self._run_stream(self.stream, self.visual)
             except TimeoutError:
-                pass
+                if not deadline.expired():
+                    raise
         finally:
             self._running = False
 

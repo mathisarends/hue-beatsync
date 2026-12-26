@@ -33,6 +33,7 @@ class Stream:
     def __init__(self):
         self.channels = [SimpleNamespace(channel_id=1, position=SimpleNamespace(x=0.0))]
         self.visual = None
+        self.failure = None
         self.open = False
 
     async def __aenter__(self):
@@ -44,6 +45,8 @@ class Stream:
 
     async def run(self, visual):
         self.visual = visual
+        if self.failure is not None:
+            raise self.failure
 
 
 class Area:
@@ -158,6 +161,17 @@ async def test_run_propagates_capture_callback_failure(monkeypatch, device, area
             await sync.run()
 
     assert area.stream_instance.open is False
+
+
+async def test_run_propagates_stream_timeout(monkeypatch, device, area):
+    monkeypatch.setattr(beatsync, "Hue", lambda: Hue(Entertainment(area)))
+    area.stream_instance.failure = TimeoutError("bridge gone")
+    sync = BeatSync("Music", device=device)
+    sync.capture = Capture()
+
+    async with sync:
+        with pytest.raises(TimeoutError, match="bridge gone"):
+            await sync.run()
 
 
 async def test_run_rejects_negative_duration(device):

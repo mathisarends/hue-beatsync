@@ -136,3 +136,8 @@ Unpacking and indexing still work.
   collections on frozen Pydantic models.
 - Smelt reports tests that import another test module and methods that return
   their own instance without `Self`.
+
+### Fixed
+
+- `BeatSync.run()` raises a `TimeoutError` from the stream. It used to return as if
+  the requested `seconds` had passed.
