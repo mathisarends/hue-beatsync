@@ -124,7 +124,7 @@ Unpacking and indexing still work.
   in a bright room. At 100, the default, nothing changes.
 - Apart from the new `lead` and `palette`, the HTTP API, the command line and the
   format of `beatsync.yml` are unchanged.
-- Development checks use Smelt 0.36.0 with the shared Smelt Policy, locked as a
+- Development checks use Smelt 0.37.0 with the shared Smelt Policy, locked as a
   development dependency. Its Smelt and Ruff settings are checked in as
   `.smelt/base.yml` and `.smelt/ruff.toml`. Run them with `uv run smelt verify`.
 - Smelt also checks the Markdown guides: each page under `docs/`, the README files
@@ -136,3 +136,8 @@ Unpacking and indexing still work.
   collections on frozen Pydantic models.
 - Smelt reports tests that import another test module and methods that return
   their own instance without `Self`.
+
+### Fixed
+
+- `BeatSync.run()` raises a `TimeoutError` from the stream. It used to return as if
+  the requested `seconds` had passed.
