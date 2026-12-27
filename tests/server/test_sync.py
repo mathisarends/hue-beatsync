@@ -4,7 +4,12 @@ from typing import Any, Self
 import pytest
 
 import hue_beatsync.server.sync as sync_module
-from hue_beatsync import AnalysisOptions, InvalidSettingError, VisualOptions
+from hue_beatsync import (
+    AnalysisOptions,
+    InvalidSettingError,
+    SyncStateError,
+    VisualOptions,
+)
 from hue_beatsync.server.schemas import (
     ResolvedAnalysis,
     ResolvedAudio,
@@ -140,15 +145,22 @@ async def test_stop_rejects_when_no_sync_is_running() -> None:
         await manager.stop()
 
 
-@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize(
+    "error",
+    [
+        None,
+        RuntimeError("audio input disconnected"),
+        InvalidSettingError("invalid duration"),
+        SyncStateError("stream closed"),
+    ],
+)
 async def test_completed_stream_releases_its_context_and_can_restart(
-    beatsyncs: list[FakeBeatSync], *, fails: bool
+    beatsyncs: list[FakeBeatSync], error: Exception | None
 ) -> None:
     manager = BeatSyncManager()
     await manager.start(ResolvedSettings(area="Office"))
     stream = beatsyncs[0]
-    if fails:
-        stream.error = RuntimeError("audio input disconnected")
+    stream.error = error
     stream.finish.set()
     await asyncio.wait_for(stream.closed.wait(), timeout=1)
 

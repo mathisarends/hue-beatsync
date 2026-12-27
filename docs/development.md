@@ -6,6 +6,8 @@ uv run smelt policy check --active
 uv run ruff check --no-fix --no-fix-only
 uv run ruff format --check
 uv run smelt check
+uv run fastapi-canon check composition --config pyproject.toml
+uv run fastapi-canon check errors --config pyproject.toml
 uv run pytest
 ```
 

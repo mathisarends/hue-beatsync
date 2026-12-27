@@ -9,6 +9,7 @@ requires-python = ">=3.13"
 dependencies = [
     "dishka>=1.4.0",
     "fastapi>=0.124.0",
+    "fastapi-canon[server]>=0.50.0",
     "hueify[entertainment]>=0.13.0",
     "numpy>=2.5.1",
     "pyyaml>=6.0.2",
@@ -61,3 +62,18 @@ show_missing = true
 
 [tool.ruff]
 extend = ".smelt/ruff.toml"
+
+[tool.fastapi-canon.checks.composition]
+app = "hue_beatsync.server.main:app"
+fail-on = "warning"
+require-complete = true
+
+[tool.fastapi-canon.checks.errors]
+roots = ["."]
+fail-on = "note"
+
+[[tool.fastapi-canon.checks.errors.reviewed]]
+operations = ["hue_beatsync.server.routes.start"]
+errors = ["hue_beatsync.errors.InvalidSettingError", "hue_beatsync.errors.SyncStateError"]
+through = "hue_beatsync.beatsync.BeatSync.run"
+reason = "BeatSyncManager schedules run() in a separate task. Its cleanup task catches and logs playback failures after the start request returns."

@@ -67,6 +67,12 @@ jobs:
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: uv run --frozen smelt check --format github
 
+      - name: Check server composition
+        run: uv run --frozen fastapi-canon check composition --config pyproject.toml
+
+      - name: Check HTTP error contracts
+        run: uv run --frozen fastapi-canon check errors --config pyproject.toml
+
   windows-wheel:
     runs-on: windows-latest
     steps:
