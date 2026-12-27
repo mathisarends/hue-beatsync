@@ -1,5 +1,5 @@
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
-from fastapi import APIRouter, HTTPException
+from fastapi import HTTPException
+from fastapi_canon import Inject, Router
 from hueify.errors import HueifyError
 
 from hue_beatsync import BeatSyncError
@@ -9,12 +9,13 @@ from .discovery import Discovery, DiscoveryUnavailable
 from .schemas import (
     AreaInfo,
     AudioDeviceInfo,
+    ErrorDetail,
     StatusResponse,
     SyncSettings,
 )
 from .sync import SyncManager, SyncNotRunning
 
-router = APIRouter(route_class=DishkaRoute)
+router = Router()
 
 
 @router.get(
@@ -22,9 +23,10 @@ router = APIRouter(route_class=DishkaRoute)
     response_model=list[AudioDeviceInfo],
     status_code=200,
     operation_id="list_devices",
+    responses={503: {"model": ErrorDetail, "description": "Audio input unavailable"}},
     description="The audio inputs that can be passed as `device`.",
 )
-async def list_devices(discovery: FromDishka[Discovery]) -> list[AudioDeviceInfo]:
+async def list_devices(discovery: Inject[Discovery]) -> list[AudioDeviceInfo]:
     try:
         return await discovery.devices()
     except DiscoveryUnavailable as error:
@@ -36,9 +38,10 @@ async def list_devices(discovery: FromDishka[Discovery]) -> list[AudioDeviceInfo
     response_model=list[AreaInfo],
     status_code=200,
     operation_id="list_areas",
+    responses={503: {"model": ErrorDetail, "description": "Hue bridge unavailable"}},
     description="The Hue entertainment areas that can be passed as `area`.",
 )
-async def list_areas(discovery: FromDishka[Discovery]) -> list[AreaInfo]:
+async def list_areas(discovery: Inject[Discovery]) -> list[AreaInfo]:
     try:
         return await discovery.areas()
     except DiscoveryUnavailable as error:
@@ -48,17 +51,36 @@ async def list_areas(discovery: FromDishka[Discovery]) -> list[AreaInfo]:
 @router.get(
     "/status", response_model=StatusResponse, status_code=200, operation_id="get_status"
 )
-async def status(manager: FromDishka[SyncManager]) -> StatusResponse:
+async def status(manager: Inject[SyncManager]) -> StatusResponse:
     return StatusResponse(running=manager.running, area=manager.area)
 
 
 @router.post(
-    "/start", response_model=StatusResponse, status_code=200, operation_id="start_sync"
+    "/start",
+    response_model=StatusResponse,
+    status_code=200,
+    operation_id="start_sync",
+    responses={
+        409: {"model": ErrorDetail, "description": "Cannot start the stream"},
+        422: {
+            "description": "Missing area or invalid settings",
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "anyOf": [
+                            {"$ref": "#/components/schemas/ErrorDetail"},
+                            {"$ref": "#/components/schemas/HTTPValidationError"},
+                        ]
+                    }
+                }
+            },
+        },
+    },
 )
 async def start(
     request: SyncSettings,
-    manager: FromDishka[SyncManager],
-    defaults: FromDishka[DefaultsStore],
+    manager: Inject[SyncManager],
+    defaults: Inject[DefaultsStore],
 ) -> StatusResponse:
     resolved = defaults.resolve(request)
     if not resolved.area:
@@ -76,9 +98,13 @@ async def start(
 
 
 @router.post(
-    "/stop", response_model=StatusResponse, status_code=200, operation_id="stop_sync"
+    "/stop",
+    response_model=StatusResponse,
+    status_code=200,
+    operation_id="stop_sync",
+    responses={409: {"model": ErrorDetail, "description": "No stream running"}},
 )
-async def stop(manager: FromDishka[SyncManager]) -> StatusResponse:
+async def stop(manager: Inject[SyncManager]) -> StatusResponse:
     try:
         await manager.stop()
     except SyncNotRunning as error:
@@ -92,7 +118,7 @@ async def stop(manager: FromDishka[SyncManager]) -> StatusResponse:
     status_code=200,
     operation_id="get_defaults",
 )
-async def get_defaults(defaults: FromDishka[DefaultsStore]) -> SyncSettings:
+async def get_defaults(defaults: Inject[DefaultsStore]) -> SyncSettings:
     return defaults.current
 
 
@@ -103,6 +129,6 @@ async def get_defaults(defaults: FromDishka[DefaultsStore]) -> SyncSettings:
     operation_id="set_defaults",
 )
 async def set_defaults(
-    request: SyncSettings, defaults: FromDishka[DefaultsStore]
+    request: SyncSettings, defaults: Inject[DefaultsStore]
 ) -> SyncSettings:
     return defaults.update(request)

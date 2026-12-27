@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterable
 from contextlib import suppress
 
-from dishka import Provider, Scope, make_async_container, provide
+from dishka import Provider, Scope, provide
 
 from .defaults import DefaultsStore, YmlDefaultsStore
 from .discovery import Discovery, HueDiscovery
@@ -24,6 +24,3 @@ class ManagerProvider(Provider):
     @provide
     def defaults_store(self) -> DefaultsStore:
         return YmlDefaultsStore()
-
-
-container = make_async_container(ManagerProvider())

@@ -1,17 +1,15 @@
-import asyncio
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
-from dishka import Provider, Scope, make_async_container, provide
-from dishka.integrations.fastapi import setup_dishka
+from dishka import Provider, Scope, provide
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hueify.errors import AmbiguousResourceError, BridgeConnectionError
 
 from hue_beatsync.server.defaults import DefaultsStore
 from hue_beatsync.server.discovery import Discovery, DiscoveryUnavailable
-from hue_beatsync.server.routes import router
+from hue_beatsync.server.main import composition
 from hue_beatsync.server.schemas import (
     AreaInfo,
     AudioDeviceInfo,
@@ -127,15 +125,11 @@ def api() -> Iterator[Api]:
     defaults = FakeDefaultsStore()
     discovery = FakeDiscovery()
     manager = FakeSyncManager()
-    container = make_async_container(FakeProvider(defaults, discovery, manager))
-    app = FastAPI()
-    app.include_router(router)
-    setup_dishka(container, app)
+    provider = FakeProvider(defaults, discovery, manager)
+    app = composition.override(provider).build(FastAPI())
 
     with TestClient(app) as client:
         yield Api(client, defaults, discovery, manager)
-
-    asyncio.run(container.close())
 
 
 def test_status_reports_manager_state(api: Api) -> None:
@@ -145,6 +139,7 @@ def test_status_reports_manager_state(api: Api) -> None:
     response = api.client.get("/status")
 
     assert response.status_code == 200
+    assert response.headers["X-Request-ID"]
     assert response.json() == {"running": True, "area": "Office"}
 
 
@@ -170,6 +165,19 @@ def test_start_requires_an_area(api: Api) -> None:
     assert response.status_code == 422
     assert response.json()["detail"].startswith("area is required")
     assert api.manager.settings is None
+
+
+@pytest.mark.parametrize(("method", "path"), [("POST", "/start"), ("PUT", "/defaults")])
+def test_invalid_settings_keep_fastapi_validation_details(
+    api: Api, method: str, path: str
+) -> None:
+    response = api.client.request(method, path, json={"visual": {"brightness": 101}})
+
+    assert response.status_code == 422
+    assert response.headers["content-type"] == "application/json"
+    assert response.json()["detail"][0]["loc"] == ["body", "visual", "brightness"]
+    assert api.manager.settings is None
+    assert api.defaults.current == SyncSettings(area="Living Room")
 
 
 @pytest.mark.parametrize(

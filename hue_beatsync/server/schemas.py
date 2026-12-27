@@ -98,3 +98,7 @@ class AreaInfo(BaseModel):
 class StatusResponse(BaseModel):
     running: bool
     area: str | None = None
+
+
+class ErrorDetail(BaseModel):
+    detail: str

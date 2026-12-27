@@ -1,37 +1,51 @@
 import pytest
 
-import hue_beatsync.server.main as main_module
+from hue_beatsync.server.main import app
 
 
 def test_application_exposes_the_documented_routes() -> None:
-    schema = main_module.app.openapi()
+    schema = app.openapi()
 
     assert schema["info"]["title"] == "beatsync server"
-    assert set(schema["paths"]) == {
-        "/areas",
-        "/defaults",
-        "/devices",
-        "/start",
-        "/status",
-        "/stop",
+    assert {
+        (method, path): operation["operationId"]
+        for path, methods in schema["paths"].items()
+        for method, operation in methods.items()
+    } == {
+        ("get", "/areas"): "list_areas",
+        ("get", "/defaults"): "get_defaults",
+        ("put", "/defaults"): "set_defaults",
+        ("get", "/devices"): "list_devices",
+        ("post", "/start"): "start_sync",
+        ("get", "/status"): "get_status",
+        ("post", "/stop"): "stop_sync",
     }
-    assert schema["paths"]["/start"]["post"]["operationId"] == "start_sync"
 
 
-@pytest.mark.asyncio
-async def test_lifespan_closes_the_dependency_container(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    closed = False
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [
+        ("get", "/areas", "503"),
+        ("get", "/devices", "503"),
+        ("post", "/start", "409"),
+        ("post", "/stop", "409"),
+    ],
+)
+def test_errors_document_the_json_detail(method: str, path: str, status: str) -> None:
+    response = app.openapi()["paths"][path][method]["responses"][status]
 
-    class FakeContainer:
-        async def close(self) -> None:
-            nonlocal closed
-            closed = True
+    assert response["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ErrorDetail"
+    }
 
-    monkeypatch.setattr(main_module, "container", FakeContainer())
 
-    async with main_module.lifespan(main_module.app):
-        assert closed is False
+def test_start_documents_both_forms_of_validation_failure() -> None:
+    schema = app.openapi()
+    response = schema["paths"]["/start"]["post"]["responses"]["422"]
+    variants = response["content"]["application/json"]["schema"]["anyOf"]
 
-    assert closed is True
+    assert {variant["$ref"] for variant in variants} == {
+        "#/components/schemas/ErrorDetail",
+        "#/components/schemas/HTTPValidationError",
+    }
+    assert "HTTPValidationError" in schema["components"]["schemas"]
