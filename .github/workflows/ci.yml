@@ -48,10 +48,24 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
+        id: dependencies
         run: uv sync --locked
 
-      - name: Verify style and architecture
-        run: uv run --frozen smelt verify --format github
+      - name: Check the Smelt Policy copy
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: uv run --frozen smelt policy check --active
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: uv run --frozen ruff check --no-fix --no-fix-only --output-format github
+
+      - name: Check formatting
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: uv run --frozen ruff format --check
+
+      - name: Check style and architecture
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: uv run --frozen smelt check --format github
 
   windows-wheel:
     runs-on: windows-latest
