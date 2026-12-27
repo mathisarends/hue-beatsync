@@ -2,19 +2,22 @@
 
 ```powershell
 uv sync --dev --all-extras
-uv run smelt verify
+uv run smelt policy check --active
+uv run ruff check --no-fix --no-fix-only
+uv run ruff format --check
+uv run smelt check
 uv run pytest
 ```
 
-`smelt verify` runs Ruff, the format check and Smelt. The
+CI runs the same checks. The
 [project settings](../smelt.yml) extend the shared Smelt Policy and check import
 boundaries, package conventions, code style, and test quality. Smelt and Ruff are
 locked development dependencies, so `uv run smelt` is the same version locally, in
 CI, and in the hook.
 
-`.smelt/base.yml` and `.smelt/ruff.toml` are copies of the shared settings. Do not
-edit them: put deviations in `smelt.yml` or `pyproject.toml`. After an upgrade of
-Smelt, run `uv run smelt policy sync`.
+`.smelt/base.yml` is a copy of the shared Smelt Policy. Do not edit it: put
+deviations in `smelt.yml`. After an upgrade of Smelt, run
+`uv run smelt policy sync`. `.smelt/ruff.toml` holds the project's own Ruff settings.
 
 Install the pre-commit hooks with `uv run pre-commit install`. They run Ruff on
 staged files and Smelt on staged changes. `uv run smelt explain RULE` describes a finding.

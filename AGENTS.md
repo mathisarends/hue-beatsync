@@ -18,4 +18,4 @@ Smelt enforces most conventions (`smelt.yml`). These need judgment:
 - Commit completed changes in small, coherent steps when working across multiple
   concerns.
 - After editing Python, run `uv run smelt check --changed` and fix the findings.
-  Before you finish, `uv run smelt verify` must pass.
+  Before you finish, the checks in `docs/development.md` must pass.
