@@ -12,9 +12,14 @@ uv run --extra sounddevice python -m hue_beatsync.server
 
 With the wheel installed, use `python -m hue_beatsync.server`. Both serve on
 http://127.0.0.1:8765, with interactive API controls at `/docs`. For a custom
-port or reload, run `uv run --extra sounddevice uvicorn
-hue_beatsync.server.main:app --port 9000 --reload` from a checkout. On Linux and
+port or reload, run `uv run --extra sounddevice python -m hue_beatsync.server
+--port 9000 --reload` from a checkout. On Linux and
 WSL, `./scripts/serve.sh -p 9000 -r` provides the same options.
+
+The module starts FastAPI Canon with a single Uvicorn process so every request
+shares the same stream. Leave `WEB_CONCURRENCY` unset. Use the response header
+`X-Request-ID` to find a request in the server logs. The ASGI import path
+remains `hue_beatsync.server.main:app`.
 
 If the Docker container is already using port 8765, stop it with
 `docker compose down` or choose a different port for the native server.

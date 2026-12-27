@@ -49,7 +49,7 @@ architecture:
     server:
       modules: [hue_beatsync.server]
       may_depend_on: [audio, bridge, foundation, sync]
-      third_party: {allow: [dishka, fastapi, fastapi_canon, hueify, pydantic, uvicorn, yaml]}
+      third_party: {allow: [dishka, fastapi, fastapi_canon, hueify, pydantic, yaml]}
     lab:
       modules: [hue_beatsync.lab]
       may_depend_on: [audio, foundation, signal, visuals]

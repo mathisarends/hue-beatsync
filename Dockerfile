@@ -28,4 +28,4 @@ RUN uv sync --frozen --no-dev --extra sounddevice
 
 EXPOSE 8765
 
-CMD ["uvicorn", "hue_beatsync.server.main:app", "--host", "0.0.0.0", "--port", "8765"]
+CMD ["python", "-m", "hue_beatsync.server", "--host", "0.0.0.0"]

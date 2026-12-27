@@ -4,6 +4,11 @@
 
 ### Breaking
 
+The server module, shell script and Docker image now start one process through
+FastAPI Canon. Previously, `WEB_CONCURRENCY=2` could start two independent
+stream managers. Now the server rejects multiple workers at startup. Unset
+`WEB_CONCURRENCY` or set it to `1`.
+
 `BeatSync` takes its analysis and visual settings as two objects:
 
 ```python

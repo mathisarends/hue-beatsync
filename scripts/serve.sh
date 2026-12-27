@@ -75,4 +75,4 @@ fi
 
 echo "beatsync server on http://$bind_host:$port (docs at /docs)"
 exec uv run \
-    uvicorn hue_beatsync.server.main:app --host "$bind_host" --port "$port" $reload
+    python -m hue_beatsync.server --host "$bind_host" --port "$port" $reload
