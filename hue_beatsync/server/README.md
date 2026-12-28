@@ -17,8 +17,8 @@ port or reload, run `uv run --extra sounddevice python -m hue_beatsync.server
 WSL, `./scripts/serve.sh -p 9000 -r` provides the same options.
 
 The module starts FastAPI Canon with a single Uvicorn process so every request
-shares the same stream. Leave `WEB_CONCURRENCY` unset. Use the response header
-`X-Request-ID` to find a request in the server logs. The ASGI import path
+shares the same stream. Leave `WEB_CONCURRENCY` unset. Logs go to stderr. Their
+`rid` is the start of the response header `X-Request-ID`. The ASGI import path
 remains `hue_beatsync.server.main:app`.
 
 If the Docker container is already using port 8765, stop it with
