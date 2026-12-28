@@ -141,6 +141,8 @@ Unpacking and indexing still work.
   collections on frozen Pydantic models.
 - Smelt reports tests that import another test module and methods that return
   their own instance without `Self`.
+- Smelt reports nested classes, and local functions in production code, that use
+  nothing from the enclosing scope.
 
 ### Fixed
 

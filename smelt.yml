@@ -139,3 +139,5 @@ rules:
   docs/excess-instruction-words: {max: 180}
   docs/excess-paragraph-words: {max: 75}
   docs/missing-document-budget: on
+  layout/forbidden-nested-class: on
+  layout/misplaced-local-helper: on

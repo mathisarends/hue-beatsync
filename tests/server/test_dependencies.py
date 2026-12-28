@@ -21,19 +21,20 @@ async def test_provider_wires_production_adapters() -> None:
     assert isinstance(discovery, HueDiscovery)
 
 
+class _RunningManager:
+    running = True
+    area = "Office"
+    stops = 0
+
+    async def stop(self) -> None:
+        self.running = False
+        self.stops += 1
+
+
 def test_provider_stops_a_running_manager_on_shutdown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    class FakeManager:
-        running = True
-        area = "Office"
-        stops = 0
-
-        async def stop(self) -> None:
-            self.running = False
-            self.stops += 1
-
-    manager = FakeManager()
+    manager = _RunningManager()
     monkeypatch.setattr(dependencies_module, "BeatSyncManager", lambda: manager)
     with TestClient(app) as client:
         assert client.get("/status").json() == {"running": True, "area": "Office"}
