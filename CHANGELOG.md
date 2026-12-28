@@ -129,6 +129,8 @@ Unpacking and indexing still work.
   in a bright room. At 100, the default, nothing changes.
 - Apart from the new `lead` and `palette`, the HTTP API, the command line and the
   format of `beatsync.yml` are unchanged.
+- The server writes all logs to stderr, including the requests that used to go to
+  stdout. Startup and shutdown appear as `service.started` and `service.stopped`.
 - Development checks use Smelt 0.39.0 with the shared Smelt Policy and Ruff, locked
   as development dependencies. The policy is checked in as `.smelt/base.yml`, the
   Ruff settings as `.smelt/ruff.toml`. `docs/development.md` lists the commands.

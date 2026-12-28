@@ -15,7 +15,6 @@ composition = Composition(
     ),
     logging=Logging(
         format="console",
-        stream="stderr",
         redaction=Redaction(
             keys=["HUE_APP_KEY", "HUE_CLIENT_KEY", "hue-application-key"]
         ),
