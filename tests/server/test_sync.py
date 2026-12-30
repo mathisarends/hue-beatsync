@@ -2,6 +2,7 @@ import asyncio
 from typing import Any, Self
 
 import pytest
+from structlog.testing import capture_logs
 
 import hue_beatsync.server.sync as sync_module
 from hue_beatsync import (
@@ -170,6 +171,53 @@ async def test_completed_stream_releases_its_context_and_can_restart(
     await manager.stop()
     assert len(beatsyncs) == 2
     assert all(stream.exited for stream in beatsyncs)
+
+
+async def test_failed_stream_is_logged_with_its_area(
+    beatsyncs: list[FakeBeatSync],
+) -> None:
+    manager = BeatSyncManager()
+    await manager.start(ResolvedSettings(area="Office"))
+    stream = beatsyncs[0]
+    stream.error = RuntimeError("audio input disconnected")
+
+    with capture_logs() as logs:
+        stream.finish.set()
+        await asyncio.wait_for(stream.closed.wait(), timeout=1)
+
+    assert logs == [
+        {
+            "event": "sync.stream_failed",
+            "area": "Office",
+            "exc_info": True,
+            "log_level": "error",
+        }
+    ]
+
+
+async def test_failed_close_is_logged_with_its_area(
+    beatsyncs: list[FakeBeatSync], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail_to_close(_stream: FakeBeatSync, *_args: object) -> None:
+        raise RuntimeError("bridge unreachable")
+
+    monkeypatch.setattr(FakeBeatSync, "__aexit__", fail_to_close)
+    manager = BeatSyncManager()
+    await manager.start(ResolvedSettings(area="Office"))
+
+    with capture_logs() as logs, pytest.raises(RuntimeError, match="unreachable"):
+        await manager.stop()
+
+    assert len(beatsyncs) == 1
+    assert manager.running is False
+    assert logs == [
+        {
+            "event": "sync.close_failed",
+            "area": "Office",
+            "exc_info": True,
+            "log_level": "error",
+        }
+    ]
 
 
 async def test_start_rejects_overlap_during_bridge_connection(

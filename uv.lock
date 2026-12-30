@@ -581,6 +581,7 @@ dependencies = [
     { name = "hueify", extra = ["entertainment"] },
     { name = "numpy" },
     { name = "pyyaml" },
+    { name = "structlog" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -616,6 +617,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "sounddevice", marker = "extra == 'sounddevice'", specifier = ">=0.5.2" },
     { name = "soundfile", marker = "extra == 'lab'", specifier = ">=0.13" },
+    { name = "structlog", specifier = ">=25.5.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0" },
 ]
 provides-extras = ["sounddevice", "lab"]

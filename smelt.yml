@@ -54,6 +54,7 @@ architecture:
     hue_beatsync.server.routes: [fastapi, fastapi_canon]
     hue_beatsync.server.__main__: [fastapi_canon, uvicorn]
     hue_beatsync.server.schemas: [pydantic]
+    hue_beatsync.server.sync: [structlog]
     hue_beatsync.lab.timeline: [matplotlib]
     hue_beatsync.audio.sounddevice: [sounddevice]
     hue_beatsync.lab.files: [soundfile]
