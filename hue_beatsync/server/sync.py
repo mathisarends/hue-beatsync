@@ -1,6 +1,7 @@
 import asyncio
-import logging
 from typing import Protocol
+
+import structlog
 
 from hue_beatsync import (
     AnalysisOptions,
@@ -12,7 +13,7 @@ from hue_beatsync import (
 
 from .schemas import ResolvedSettings
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class SyncAlreadyRunning(BeatSyncError):
@@ -100,12 +101,12 @@ class BeatSyncManager(SyncManager):
         except asyncio.CancelledError:
             pass
         except Exception:
-            logger.exception("BeatSync stream failed for %r", self.area)
+            logger.exception("sync.stream_failed", area=self.area)
         finally:
             try:
                 await beatsync.__aexit__(None, None, None)
             except Exception:
-                logger.exception("Could not close BeatSync for %r", self.area)
+                logger.exception("sync.close_failed", area=self.area)
                 raise
             finally:
                 self._area = None
