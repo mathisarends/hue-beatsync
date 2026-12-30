@@ -1,5 +1,9 @@
 version: 5
 extends: [.smelt/base.yml]
+extensions:
+  - package:smelt-cli/fastapi
+  - package:smelt-cli/fastapi-canon
+  - package:smelt-cli/dishka
 
 project:
   root_packages: [hue_beatsync, examples]
@@ -14,68 +18,46 @@ architecture:
     cycles: [layers, modules]
   composition_root: [hue_beatsync.server.main, hue_beatsync.server.__main__]
   wiring: [hue_beatsync.server.dependencies]
+  layer_root: hue_beatsync
   layers:
-    foundation:
-      modules: [hue_beatsync.errors, hue_beatsync.options, hue_beatsync.palettes]
-    platform:
-      modules: [hue_beatsync.timing]
-    signal:
-      modules: [hue_beatsync.analysis, hue_beatsync.smoothing, hue_beatsync.tempo]
-      may_depend_on: [foundation]
-      third_party: {allow: [numpy]}
-    audio:
-      modules: [hue_beatsync.audio]
-      may_depend_on: [foundation]
-      third_party: {allow: [numpy, sounddevice]}
-    bridge:
-      modules: [hue_beatsync.areas]
-      may_depend_on: [foundation]
-      third_party: {allow: [hueify]}
-    visuals:
-      modules: [hue_beatsync.visuals]
-      may_depend_on: [foundation, signal]
-      third_party: {allow: [hueify]}
-    diagnostics:
-      modules: [hue_beatsync.diagnostics]
-      may_depend_on: [audio, foundation, signal]
-    sync:
-      modules: [hue_beatsync.beatsync]
-      may_depend_on: [audio, foundation, platform, signal, visuals]
-      third_party: {allow: [hueify]}
-    command:
-      modules: [hue_beatsync.cli]
-      may_depend_on: [audio, bridge, foundation, sync, visuals]
-      third_party: {allow: [hueify]}
-    server:
-      modules: [hue_beatsync.server]
-      may_depend_on: [audio, bridge, foundation, sync]
-      third_party: {allow: [dishka, fastapi, fastapi_canon, hueify, pydantic, yaml]}
-    lab:
-      modules: [hue_beatsync.lab]
-      may_depend_on: [audio, foundation, signal, visuals]
-      third_party: {allow: [hueify, matplotlib, numpy, soundfile]}
-    examples:
-      modules: [examples]
-      may_depend_on: [command]
-  importers:
-    dishka:
-      only: [hue_beatsync.server.dependencies]
-    fastapi:
-      only: [hue_beatsync.server.main, hue_beatsync.server.routes]
-    fastapi_canon:
-      only: [hue_beatsync.server.main, hue_beatsync.server.routes, hue_beatsync.server.__main__]
-    pydantic:
-      only: [hue_beatsync.server.schemas]
-    matplotlib:
-      only: [hue_beatsync.lab.timeline]
-    sounddevice:
-      only: [hue_beatsync.audio.sounddevice]
-    soundfile:
-      only: [hue_beatsync.lab.files]
-    uvicorn:
-      only: [hue_beatsync.server.__main__]
-    yaml:
-      only: [hue_beatsync.server.defaults]
+    foundation: []
+    platform: []
+    signal: [foundation]
+    audio: [foundation]
+    bridge: [foundation]
+    visuals: [foundation, signal]
+    diagnostics: [audio, foundation, signal]
+    sync: [audio, foundation, platform, signal, visuals]
+    command: [audio, bridge, foundation, sync, visuals]
+    server: [audio, bridge, foundation, sync]
+    lab: [audio, foundation, signal, visuals]
+    examples: [command]
+  layer_modules:
+    foundation: [hue_beatsync.errors, hue_beatsync.options, hue_beatsync.palettes]
+    platform: [hue_beatsync.timing]
+    signal: [hue_beatsync.analysis, hue_beatsync.smoothing, hue_beatsync.tempo]
+    bridge: [hue_beatsync.areas]
+    sync: [hue_beatsync.beatsync]
+    command: [hue_beatsync.cli]
+    examples: [examples]
+  third_party:
+    signal: [numpy]
+    audio: [numpy]
+    bridge: [hueify]
+    visuals: [hueify]
+    sync: [hueify]
+    command: [hueify]
+    server: [hueify]
+    lab: [hueify, numpy]
+    hue_beatsync.server.dependencies: [dishka]
+    hue_beatsync.server.main: [fastapi, fastapi_canon]
+    hue_beatsync.server.routes: [fastapi, fastapi_canon]
+    hue_beatsync.server.__main__: [fastapi_canon, uvicorn]
+    hue_beatsync.server.schemas: [pydantic]
+    hue_beatsync.lab.timeline: [matplotlib]
+    hue_beatsync.audio.sounddevice: [sounddevice]
+    hue_beatsync.lab.files: [soundfile]
+    hue_beatsync.server.defaults: [yaml]
   optional_imports:
     default_entries: [hue_beatsync, hue_beatsync.cli, hue_beatsync.server.main]
     extras:
@@ -136,6 +118,11 @@ tests:
     - tests/test_tempo.py
 
 rules:
+  fastapi/missing-route-contract: on
+  fastapi/redundant-router-name: on
+  fastapi-canon/contract-in-router: on
+  fastapi-canon/prefer-empty-response: on
+  dishka/redundant-provider: on
   docs/excess-instruction-words: {max: 180}
   docs/excess-paragraph-words: {max: 75}
   docs/missing-document-budget: on
