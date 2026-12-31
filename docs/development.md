@@ -11,11 +11,12 @@ uv run fastapi-canon check errors --config pyproject.toml
 uv run pytest
 ```
 
-CI runs the same checks. The
-[project settings](../smelt.yml) extend the shared Smelt Policy and check import
-boundaries, package conventions, code style, and test quality. Smelt and Ruff are
-locked development dependencies, so `uv run smelt` is the same version locally, in
-CI, and in the hook.
+CI runs the same checks. Canon checks that every router and feature in
+`hue_beatsync.server` is installed.
+
+The [project settings](../smelt.yml) extend the shared Smelt Policy and check
+import boundaries, package conventions, code style, and test quality. Local
+checks, CI and hooks use the locked Smelt and Ruff versions.
 
 `.smelt/base.yml` is a copy of the shared Smelt Policy. Do not edit it: put
 deviations in `smelt.yml`. After an upgrade of Smelt, run
