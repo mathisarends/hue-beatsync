@@ -1,8 +1,6 @@
 version: 5
 extends: [.smelt/base.yml]
 extensions:
-  - package:smelt-cli/fastapi
-  - package:smelt-cli/fastapi-canon
   - package:smelt-cli/dishka
 
 project:
@@ -101,33 +99,37 @@ style:
 
 docs:
   markdown: [README.md, docs/*.md, hue_beatsync/**/*.md]
-  budgets:
-    README.md: 400
+  allow:
+    extend:
+      - docs/design.md
+      - docs/development.md
+      - docs/lab.md
+      - docs/python.md
+      - docs/setup.md
+      - docs/tuning.md
+      - hue_beatsync/server/README.md
+  prose_budgets:
     docs/design.md: 1600
     docs/development.md: 400
-    docs/lab.md: 600
-    docs/python.md: 400
-    docs/setup.md: 300
+    docs/lab.md: 450
+    docs/python.md: 250
+    docs/setup.md: 200
     docs/tuning.md: 400
-    hue_beatsync/server/README.md: 850
 
 tests:
   layout: mirror
-  # Exercises the package facade across several implementation modules.
-  mirror_exclude: [tests/test_public_api.py]
   forbidden_mock_paths:
     - tests/test_analysis.py
     - tests/test_smoothing.py
     - tests/test_tempo.py
 
 rules:
-  fastapi/missing-route-contract: on
-  fastapi/redundant-router-name: on
-  fastapi-canon/contract-in-router: on
-  fastapi-canon/prefer-empty-response: on
   dishka/redundant-provider: on
   docs/excess-instruction-words: {max: 180}
-  docs/excess-paragraph-words: {max: 75}
   docs/missing-document-budget: on
   layout/forbidden-nested-class: on
-  layout/misplaced-local-helper: on
+
+ignore:
+  - rule: tests/misplaced-test
+    paths: [tests/test_public_api.py]
+    reason: Exercises the package facade across several implementation modules.
