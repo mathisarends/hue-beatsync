@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import pytest
 from dishka import Provider, Scope, provide
 from fastapi.testclient import TestClient
-from hueify.errors import AmbiguousResourceError, BridgeConnectionError
+from httpx2 import Response
 
 from hue_beatsync import SyncStateError
 from hue_beatsync.server.defaults import DefaultsStore
@@ -16,7 +16,13 @@ from hue_beatsync.server.schemas import (
     ResolvedSettings,
     SyncSettings,
 )
-from hue_beatsync.server.sync import SyncAlreadyRunning, SyncManager, SyncNotRunning
+from hue_beatsync.server.sync import (
+    AreaRequired,
+    SyncAlreadyRunning,
+    SyncManager,
+    SyncNotRunning,
+    SyncStartFailed,
+)
 
 
 class FakeDefaultsStore:
@@ -132,6 +138,15 @@ def api() -> Iterator[Api]:
         yield Api(client, defaults, discovery, manager)
 
 
+def assert_problem(response: Response, *, status: int, code: str, detail: str) -> None:
+    assert response.status_code == status
+    assert response.headers["content-type"] == "application/problem+json"
+    problem = response.json()
+    assert problem["status"] == status
+    assert problem["code"] == code
+    assert problem["detail"] == detail
+
+
 def test_status_reports_manager_state(api: Api) -> None:
     api.manager.running = True
     api.manager.area = "Office"
@@ -158,13 +173,16 @@ def test_start_resolves_request_and_starts_manager(api: Api) -> None:
 
 
 def test_start_requires_an_area(api: Api) -> None:
-    api.defaults.resolved = ResolvedSettings()
+    api.manager.start_error = AreaRequired("area is required")
 
     response = api.client.post("/start", json={})
 
-    assert response.status_code == 422
-    assert response.json()["detail"].startswith("area is required")
-    assert api.manager.settings is None
+    assert_problem(
+        response,
+        status=422,
+        code="area_required",
+        detail="area is required (pass it, or configure a default via PUT /defaults)",
+    )
 
 
 @pytest.mark.parametrize(("method", "path"), [("POST", "/start"), ("PUT", "/defaults")])
@@ -181,23 +199,20 @@ def test_invalid_settings_keep_fastapi_validation_details(
 
 
 @pytest.mark.parametrize(
-    "error",
+    ("error", "code"),
     [
-        SyncAlreadyRunning("already running"),
-        SyncStateError("stream closed"),
-        ValueError("invalid mode"),
-        RuntimeError("bridge rejected stream"),
-        BridgeConnectionError("bridge offline"),
-        AmbiguousResourceError("two areas are named 'Zimmer'"),
+        (SyncAlreadyRunning("already streaming to 'Office'"), "sync_already_running"),
+        (SyncStartFailed("bridge offline"), "sync_start_failed"),
     ],
 )
-def test_start_maps_runtime_failures_to_conflict(api: Api, error: Exception) -> None:
+def test_start_reports_why_the_stream_cannot_start(
+    api: Api, error: Exception, code: str
+) -> None:
     api.manager.start_error = error
 
     response = api.client.post("/start", json={})
 
-    assert response.status_code == 409
-    assert response.json() == {"detail": str(error)}
+    assert_problem(response, status=409, code=code, detail=str(error))
 
 
 def test_stop_stops_active_sync(api: Api) -> None:
@@ -222,8 +237,9 @@ def test_stop_reports_when_no_sync_is_running(api: Api) -> None:
 
     response = api.client.post("/stop")
 
-    assert response.status_code == 409
-    assert response.json() == {"detail": "no sync is running"}
+    assert_problem(
+        response, status=409, code="sync_not_running", detail="no sync is running"
+    )
 
 
 @pytest.mark.parametrize(
@@ -248,8 +264,12 @@ def test_discovery_routes_report_unavailable_backends(api: Api, path: str) -> No
 
     response = api.client.get(path)
 
-    assert response.status_code == 503
-    assert response.json() == {"detail": "backend unavailable"}
+    assert_problem(
+        response,
+        status=503,
+        code="discovery_unavailable",
+        detail="backend unavailable",
+    )
 
 
 def test_defaults_can_be_read_and_replaced(api: Api) -> None:

@@ -10,6 +10,12 @@ repos:
       - id: check-merge-conflict
       - id: mixed-line-ending
 
+  - repo: https://github.com/mathisarends/fastapi-canon
+    rev: fastapi-canon-v0.55.0
+    hooks:
+      - id: fastapi-canon-structure
+        args: [--require-complete]
+
   - repo: local
     hooks:
       - id: ruff

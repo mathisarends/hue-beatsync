@@ -9,6 +9,28 @@ FastAPI Canon. Previously, `WEB_CONCURRENCY=2` could start two independent
 stream managers. Now the server rejects multiple workers at startup. Unset
 `WEB_CONCURRENCY` or set it to `1`.
 
+The server reports failed requests as problem details with the content type
+`application/problem+json`. The status codes and `detail` stay the same. Match on
+the new `code` instead of the text:
+
+```python
+# before
+{"detail": "no sync is running"}
+
+# after
+{
+    "type": "urn:fastapi-canon:problem/sync_not_running",
+    "title": "Sync not running",
+    "status": 409,
+    "detail": "no sync is running",
+    "code": "sync_not_running",
+}
+```
+
+Settings that fail validation still return FastAPI's `application/json` body with a
+list under `detail`. In the OpenAPI schema, one problem schema per code replaces
+`ErrorDetail`, so regenerate generated clients.
+
 `BeatSync` takes its analysis and visual settings as two objects:
 
 ```python
@@ -127,8 +149,8 @@ Unpacking and indexing still work.
   to make the lights brighter and more saturated. They now settle around 60 % of
   `brightness` instead of 100 %, so raise `brightness` if you run a low intensity
   in a bright room. At 100, the default, nothing changes.
-- Apart from the new `lead` and `palette`, the HTTP API, the command line and the
-  format of `beatsync.yml` are unchanged.
+- Apart from the new `lead` and `palette` and the error format, the HTTP API, the
+  command line and the format of `beatsync.yml` are unchanged.
 - The server writes all logs to stderr, including the requests that used to go to
   stdout. Startup and shutdown appear as `service.started` and `service.stopped`.
 - Development checks use Smelt 0.40.0 with the shared Smelt Policy and Ruff, locked

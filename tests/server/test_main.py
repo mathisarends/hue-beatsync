@@ -27,29 +27,39 @@ def test_application_exposes_the_documented_routes() -> None:
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "status"),
+    ("method", "path", "status", "problems"),
     [
-        ("get", "/areas", "503"),
-        ("get", "/devices", "503"),
-        ("post", "/start", "409"),
-        ("post", "/stop", "409"),
+        ("get", "/areas", "503", ["DiscoveryUnavailableProblem"]),
+        ("get", "/devices", "503", ["DiscoveryUnavailableProblem"]),
+        (
+            "post",
+            "/start",
+            "409",
+            ["SyncAlreadyRunningProblem", "SyncStartFailedProblem"],
+        ),
+        ("post", "/start", "422", ["AreaRequiredProblem"]),
+        ("post", "/stop", "409", ["SyncNotRunningProblem"]),
     ],
 )
-def test_errors_document_the_json_detail(method: str, path: str, status: str) -> None:
+def test_errors_document_their_problems(
+    method: str, path: str, status: str, problems: list[str]
+) -> None:
     response = app.openapi()["paths"][path][method]["responses"][status]
+    schema = response["content"]["application/problem+json"]["schema"]
+
+    assert [variant["$ref"] for variant in schema.get("oneOf", [schema])] == [
+        f"#/components/schemas/{name}" for name in problems
+    ]
+
+
+@pytest.mark.parametrize(("method", "path"), [("post", "/start"), ("put", "/defaults")])
+def test_invalid_settings_document_the_fastapi_validation_error(
+    method: str, path: str
+) -> None:
+    schema = app.openapi()
+    response = schema["paths"][path][method]["responses"]["422"]
 
     assert response["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/ErrorDetail"
-    }
-
-
-def test_start_documents_both_forms_of_validation_failure() -> None:
-    schema = app.openapi()
-    response = schema["paths"]["/start"]["post"]["responses"]["422"]
-    variants = response["content"]["application/json"]["schema"]["anyOf"]
-
-    assert {variant["$ref"] for variant in variants} == {
-        "#/components/schemas/ErrorDetail",
-        "#/components/schemas/HTTPValidationError",
+        "$ref": "#/components/schemas/HTTPValidationError"
     }
     assert "HTTPValidationError" in schema["components"]["schemas"]
