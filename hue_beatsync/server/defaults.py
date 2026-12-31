@@ -11,8 +11,6 @@ from .schemas import (
     VisualSettings,
 )
 
-_DEFAULTS_PATH = Path("beatsync.yml")
-
 
 class DefaultsStore(Protocol):
     @property
@@ -27,8 +25,8 @@ class DefaultsStore(Protocol):
 
 
 class YmlDefaultsStore(DefaultsStore):
-    def __init__(self, path: Path | None = None) -> None:
-        self._path = (path if path is not None else _DEFAULTS_PATH).absolute()
+    def __init__(self, path: Path) -> None:
+        self._path = path.absolute()
         self._defaults = self._load()
 
     @property

@@ -73,6 +73,9 @@ jobs:
       - name: Check HTTP error contracts
         run: uv run --frozen fastapi-canon check errors --config pyproject.toml
 
+      - name: Check server structure
+        run: uv run --frozen fastapi-canon check structure --config pyproject.toml --require-complete
+
   windows-wheel:
     runs-on: windows-latest
     steps:

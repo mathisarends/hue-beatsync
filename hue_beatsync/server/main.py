@@ -5,11 +5,11 @@ from fastapi_canon.integrations.logging import Logging, Redaction
 from .dependencies import ManagerProvider
 from .routes import router
 
-beatsync = Feature(name="beatsync", routers=[router], providers=[ManagerProvider])
+feature = Feature(name="beatsync", routers=[router], providers=[ManagerProvider])
 
 composition = Application(
     "hue-beatsync",
-    features=[beatsync],
+    features=[feature],
     errors=ErrorOptions(
         include_validation_errors=False,
         include_http_exceptions=False,
