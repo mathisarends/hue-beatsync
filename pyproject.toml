@@ -9,7 +9,7 @@ requires-python = ">=3.13"
 dependencies = [
     "dishka>=1.4.0",
     "fastapi>=0.124.0",
-    "fastapi-canon[server]>=0.52.0",
+    "fastapi-canon[server]~=0.54.0",
     "hueify[entertainment]>=0.13.0",
     "numpy>=2.5.1",
     "pyyaml>=6.0.2",
@@ -66,6 +66,7 @@ extend = ".smelt/ruff.toml"
 
 [tool.fastapi-canon.checks.composition]
 app = "hue_beatsync.server.main:app"
+require-installed = ["hue_beatsync.server"]
 fail-on = "warning"
 require-complete = true
 

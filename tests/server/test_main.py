@@ -6,7 +6,11 @@ from hue_beatsync.server.main import app
 def test_application_exposes_the_documented_routes() -> None:
     schema = app.openapi()
 
-    assert schema["info"]["title"] == "beatsync server"
+    assert schema["info"] == {
+        "title": "beatsync server",
+        "description": "Start and stop a Hue entertainment BeatSync stream.",
+        "version": "0.1.0",
+    }
     assert {
         (method, path): operation["operationId"]
         for path, methods in schema["paths"].items()

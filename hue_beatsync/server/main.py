@@ -1,13 +1,15 @@
 from fastapi import FastAPI
-from fastapi_canon import Composition, ErrorOptions, Feature
+from fastapi_canon import Application, ErrorOptions, Feature
 from fastapi_canon.integrations import Logging, Redaction
 
 from .dependencies import ManagerProvider
 from .routes import router
 
-composition = Composition(
-    service="hue-beatsync",
-    features=[Feature(name="beatsync", routers=[router], providers=[ManagerProvider])],
+beatsync = Feature(name="beatsync", routers=[router], providers=[ManagerProvider])
+
+composition = Application(
+    "hue-beatsync",
+    features=[beatsync],
     errors=ErrorOptions(
         include_validation_errors=False,
         include_http_exceptions=False,

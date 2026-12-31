@@ -3,10 +3,10 @@ from dataclasses import dataclass
 
 import pytest
 from dishka import Provider, Scope, provide
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hueify.errors import AmbiguousResourceError, BridgeConnectionError
 
+from hue_beatsync import SyncStateError
 from hue_beatsync.server.defaults import DefaultsStore
 from hue_beatsync.server.discovery import Discovery, DiscoveryUnavailable
 from hue_beatsync.server.main import composition
@@ -126,7 +126,7 @@ def api() -> Iterator[Api]:
     discovery = FakeDiscovery()
     manager = FakeSyncManager()
     provider = FakeProvider(defaults, discovery, manager)
-    app = composition.override(provider).build(FastAPI())
+    app = composition.override(provider).build()
 
     with TestClient(app) as client:
         yield Api(client, defaults, discovery, manager)
@@ -184,6 +184,7 @@ def test_invalid_settings_keep_fastapi_validation_details(
     "error",
     [
         SyncAlreadyRunning("already running"),
+        SyncStateError("stream closed"),
         ValueError("invalid mode"),
         RuntimeError("bridge rejected stream"),
         BridgeConnectionError("bridge offline"),
@@ -207,6 +208,13 @@ def test_stop_stops_active_sync(api: Api) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"running": False, "area": None}
+
+
+def test_stop_propagates_unexpected_cleanup_failures(api: Api) -> None:
+    api.manager.stop_error = SyncStateError("stream closed")
+
+    with pytest.raises(SyncStateError, match="stream closed"):
+        api.client.post("/stop")
 
 
 def test_stop_reports_when_no_sync_is_running(api: Api) -> None:
