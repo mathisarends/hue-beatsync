@@ -2,6 +2,7 @@ import asyncio
 from typing import Protocol
 
 import structlog
+from hueify.errors import HueifyError
 
 from hue_beatsync import (
     AnalysisOptions,
@@ -14,6 +15,14 @@ from hue_beatsync import (
 from .schemas import ResolvedSettings
 
 logger = structlog.get_logger(__name__)
+
+
+class AreaRequired(InvalidSettingError):
+    pass
+
+
+class SyncStartFailed(BeatSyncError):
+    pass
 
 
 class SyncAlreadyRunning(BeatSyncError):
@@ -56,32 +65,12 @@ class BeatSyncManager(SyncManager):
         return self._area
 
     async def start(self, settings: ResolvedSettings) -> None:
+        if not settings.area:
+            raise AreaRequired("area is required")
         async with self._lock:
             if self.running:
                 raise SyncAlreadyRunning(f"already streaming to {self.area!r}")
-            if settings.area is None:
-                raise InvalidSettingError("area is required")
-            beatsync = BeatSync(
-                settings.area,
-                device=settings.audio.device,
-                mode=settings.visual.mode,
-                rate=settings.visual.rate,
-                exclusive=settings.audio.exclusive,
-                gain=settings.audio.gain,
-                analysis_options=AnalysisOptions(
-                    sensitivity=settings.analysis.sensitivity,
-                    max_frequency=settings.analysis.max_frequency,
-                ),
-                visual_options=VisualOptions(
-                    gamma=settings.analysis.gamma,
-                    floor=settings.analysis.floor,
-                    lead=settings.visual.lead,
-                    palette=settings.visual.palette,
-                    brightness=settings.visual.brightness,
-                    intensity=settings.visual.intensity,
-                ),
-            )
-            await beatsync.__aenter__()
+            beatsync = await _open(settings.area, settings)
             self._area = beatsync.area_name
             self._stream = asyncio.create_task(beatsync.run())
             self._task = asyncio.create_task(self._finish(beatsync, self._stream))
@@ -112,6 +101,34 @@ class BeatSyncManager(SyncManager):
                 self._area = None
                 self._stream = None
                 self._task = None
+
+
+async def _open(area: str, settings: ResolvedSettings) -> BeatSync:
+    try:
+        beatsync = BeatSync(
+            area,
+            device=settings.audio.device,
+            mode=settings.visual.mode,
+            rate=settings.visual.rate,
+            exclusive=settings.audio.exclusive,
+            gain=settings.audio.gain,
+            analysis_options=AnalysisOptions(
+                sensitivity=settings.analysis.sensitivity,
+                max_frequency=settings.analysis.max_frequency,
+            ),
+            visual_options=VisualOptions(
+                gamma=settings.analysis.gamma,
+                floor=settings.analysis.floor,
+                lead=settings.visual.lead,
+                palette=settings.visual.palette,
+                brightness=settings.visual.brightness,
+                intensity=settings.visual.intensity,
+            ),
+        )
+        await beatsync.__aenter__()
+    except (BeatSyncError, HueifyError, RuntimeError, ValueError) as error:
+        raise SyncStartFailed(str(error)) from error
+    return beatsync
 
 
 def _observe_cleanup(task: asyncio.Task[None]) -> None:

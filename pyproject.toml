@@ -79,11 +79,6 @@ select = ["ALL"]
 roots = ["."]
 fail-on = "warning"
 
-[[tool.fastapi-canon.checks.structure.per-file-ignores]]
-rules = ["errors/prefer-error-declaration"]
-paths = ["hue_beatsync/server/routes.py"]
-reason = "Clients read FastAPI's {\"detail\": ...} body. raises= would send problem details, and http_statuses= requires the HTTP exception normalization that the server disables."
-
 [[tool.fastapi-canon.checks.errors.reviewed]]
 operations = ["hue_beatsync.server.routes.start"]
 errors = ["hue_beatsync.errors.InvalidSettingError", "hue_beatsync.errors.SyncStateError"]
