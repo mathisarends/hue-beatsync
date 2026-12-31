@@ -6,16 +6,13 @@ Smelt enforces most conventions (`smelt.yml`). These need judgment:
   Pydantic models whose descriptions FastAPI publishes. Put a reason that code
   cannot express into a name or `docs/design.md`.
 - Use one leading dot for imports within the current package and absolute
-  imports when reaching outside it. `__init__.py` files import relatively. Avoid
+  imports outside it. `__init__.py` files import relatively. Avoid
   repository-root import side effects.
-- Names imported by another module are part of the defining module's public API
-  and have no underscore prefix.
-- Keep the package-level API explicit through `hue_beatsync.__init__`. A name may
-  be public in a submodule without being re-exported at package level.
+- Names imported by another module have no underscore prefix. They need no
+  re-export: `hue_beatsync.__init__` lists the package-level API explicitly.
 - Raise subclasses of `BeatSyncError` from `hue_beatsync/errors.py`, never builtin
   exceptions.
 - Record breaking changes in `CHANGELOG.md` with before and after.
-- Commit completed changes in small, coherent steps when working across multiple
-  concerns.
+- Commit in small, coherent steps.
 - After editing Python, run `uv run smelt check --changed` and fix the findings.
   Before you finish, the checks in `docs/development.md` must pass.
