@@ -49,6 +49,7 @@ architecture:
     command: [hueify]
     server: [hueify]
     lab: [hueify, numpy]
+    hue_beatsync.server.credentials: [fastapi_canon, pydantic]
     hue_beatsync.server.dependencies: [dishka]
     hue_beatsync.server.errors: [fastapi_canon]
     hue_beatsync.server.main: [fastapi, fastapi_canon]

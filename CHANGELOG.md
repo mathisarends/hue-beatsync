@@ -170,5 +170,7 @@ Unpacking and indexing still work.
 
 ### Fixed
 
+- The server log masks the Hue keys inside error messages and tracebacks too. It used
+  to mask them only next to a known name such as `HUE_APP_KEY`.
 - `BeatSync.run()` raises a `TimeoutError` from the stream. It used to return as if
   the requested `seconds` had passed.
