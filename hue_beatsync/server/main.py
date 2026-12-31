@@ -1,26 +1,28 @@
 from fastapi import FastAPI
 from fastapi_canon import Application, ErrorOptions, Feature
-from fastapi_canon.integrations import Logging, Redaction
+from fastapi_canon.integrations.logging import Logging, Redaction
 
 from .dependencies import ManagerProvider
 from .routes import router
 
-beatsync = Feature(name="beatsync", routers=[router], providers=[ManagerProvider])
+feature = Feature(name="beatsync", routers=[router], providers=[ManagerProvider])
 
 composition = Application(
     "hue-beatsync",
-    features=[beatsync],
+    features=[feature],
     errors=ErrorOptions(
         include_validation_errors=False,
         include_http_exceptions=False,
         include_unhandled_errors=False,
     ),
-    logging=Logging(
-        format="console",
-        redaction=Redaction(
-            keys=["HUE_APP_KEY", "HUE_CLIENT_KEY", "hue-application-key"]
-        ),
-    ),
+    integrations=[
+        Logging(
+            format="console",
+            redaction=Redaction(
+                keys=["HUE_APP_KEY", "HUE_CLIENT_KEY", "hue-application-key"]
+            ),
+        )
+    ],
 )
 app = composition.build(
     FastAPI(

@@ -2,11 +2,14 @@ import asyncio
 from typing import Any, Self
 
 import pytest
+from hueify.errors import AmbiguousResourceError, BridgeConnectionError
 from structlog.testing import capture_logs
 
 import hue_beatsync.server.sync as sync_module
 from hue_beatsync import (
     AnalysisOptions,
+    AreaBusyError,
+    AudioInputError,
     InvalidSettingError,
     SyncStateError,
     VisualOptions,
@@ -17,7 +20,13 @@ from hue_beatsync.server.schemas import (
     ResolvedSettings,
     ResolvedVisual,
 )
-from hue_beatsync.server.sync import BeatSyncManager, SyncAlreadyRunning, SyncNotRunning
+from hue_beatsync.server.sync import (
+    AreaRequired,
+    BeatSyncManager,
+    SyncAlreadyRunning,
+    SyncNotRunning,
+    SyncStartFailed,
+)
 
 
 class FakeBeatSync:
@@ -112,16 +121,61 @@ async def test_start_forwards_resolved_settings_and_stop_cleans_up(
     assert beatsync.exited is True
 
 
-@pytest.mark.asyncio
+@pytest.mark.parametrize("area", [None, ""])
 async def test_start_rejects_missing_area(
-    beatsyncs: list[FakeBeatSync],
+    beatsyncs: list[FakeBeatSync], area: str | None
 ) -> None:
     manager = BeatSyncManager()
 
-    with pytest.raises(InvalidSettingError, match="area is required"):
-        await manager.start(ResolvedSettings())
+    with pytest.raises(AreaRequired, match="area is required"):
+        await manager.start(ResolvedSettings(area=area))
 
     assert beatsyncs == []
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        AreaBusyError("area is already streaming"),
+        ValueError("invalid mode"),
+        RuntimeError("bridge rejected stream"),
+        BridgeConnectionError("bridge offline"),
+        AmbiguousResourceError("two areas are named 'Zimmer'"),
+    ],
+)
+async def test_start_reports_a_failed_connection_and_can_be_retried(
+    beatsyncs: list[FakeBeatSync], monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    async def fail_to_open(_stream: FakeBeatSync) -> FakeBeatSync:
+        raise error
+
+    manager = BeatSyncManager()
+    with monkeypatch.context() as patch:
+        patch.setattr(FakeBeatSync, "__aenter__", fail_to_open)
+        with pytest.raises(SyncStartFailed) as failed:
+            await manager.start(ResolvedSettings(area="Office"))
+
+    assert str(failed.value) == str(error)
+    assert failed.value.__cause__ is error
+    assert manager.running is False
+    await manager.start(ResolvedSettings(area="Office"))
+    assert len(beatsyncs) == 2
+    await manager.stop()
+
+
+async def test_start_reports_a_rejected_audio_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def reject(_area: str, **_options: Any) -> FakeBeatSync:
+        raise AudioInputError("no input matches 'Mixer'")
+
+    monkeypatch.setattr(sync_module, "BeatSync", reject)
+    manager = BeatSyncManager()
+
+    with pytest.raises(SyncStartFailed, match="no input matches 'Mixer'"):
+        await manager.start(ResolvedSettings(area="Office"))
+
+    assert manager.running is False
 
 
 @pytest.mark.asyncio

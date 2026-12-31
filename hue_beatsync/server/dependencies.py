@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterable
 from contextlib import suppress
+from pathlib import Path
 
 from dishka import Provider, Scope, provide
 
@@ -23,4 +24,4 @@ class ManagerProvider(Provider):
 
     @provide
     def defaults_store(self) -> DefaultsStore:
-        return YmlDefaultsStore()
+        return YmlDefaultsStore(Path("beatsync.yml"))

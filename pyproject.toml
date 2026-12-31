@@ -9,7 +9,7 @@ requires-python = ">=3.13"
 dependencies = [
     "dishka>=1.4.0",
     "fastapi>=0.124.0",
-    "fastapi-canon[server]~=0.54.0",
+    "fastapi-canon[server]~=0.55.0",
     "hueify[entertainment]>=0.13.0",
     "numpy>=2.5.1",
     "pyyaml>=6.0.2",
@@ -73,6 +73,11 @@ require-complete = true
 [tool.fastapi-canon.checks.errors]
 roots = ["."]
 fail-on = "note"
+
+[tool.fastapi-canon.checks.structure]
+select = ["ALL"]
+roots = ["."]
+fail-on = "warning"
 
 [[tool.fastapi-canon.checks.errors.reviewed]]
 operations = ["hue_beatsync.server.routes.start"]

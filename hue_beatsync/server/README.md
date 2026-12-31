@@ -99,6 +99,19 @@ curl -X POST localhost:8765/start -H 'content-type: application/json' \
 The second call keeps the stored area and sensitivity and only swaps the
 visual — setting one field of a group never clears the rest of it.
 
+## Errors
+
+A failed request returns problem details. Branch on `code`. `detail` has the reason:
+
+| Status | `code` | Returned by |
+| --- | --- | --- |
+| 409 | `sync_already_running`, `sync_start_failed` | `POST /start` |
+| 409 | `sync_not_running` | `POST /stop` |
+| 422 | `area_required` | `POST /start` |
+| 503 | `discovery_unavailable` | `GET /areas`, `GET /devices` |
+
+Invalid settings also return `422`, with FastAPI's list of errors under `detail`.
+
 ## Docker
 
 ```bash

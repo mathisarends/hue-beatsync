@@ -100,25 +100,14 @@ class StatusResponse(BaseModel):
     area: str | None = None
 
 
-class ErrorDetail(BaseModel):
-    detail: str
-
-
-_START_VALIDATION = {
-    "anyOf": [
-        {"$ref": "#/components/schemas/ErrorDetail"},
-        {"$ref": "#/components/schemas/HTTPValidationError"},
-    ]
-}
-
-
-DEVICE_ERRORS = {503: {"model": ErrorDetail, "description": "Audio input unavailable"}}
-AREA_ERRORS = {503: {"model": ErrorDetail, "description": "Hue bridge unavailable"}}
-STOP_ERRORS = {409: {"model": ErrorDetail, "description": "No stream running"}}
-START_ERRORS = {
-    409: {"model": ErrorDetail, "description": "Cannot start the stream"},
-    422: {
-        "description": "Missing area or invalid settings",
-        "content": {"application/json": {"schema": _START_VALIDATION}},
-    },
+VALIDATION_RESPONSE = {
+    "responses": {
+        "422": {
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/HTTPValidationError"}
+                }
+            }
+        }
+    }
 }

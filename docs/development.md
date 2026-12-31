@@ -8,6 +8,7 @@ uv run ruff format --check
 uv run smelt check
 uv run fastapi-canon check composition --config pyproject.toml
 uv run fastapi-canon check errors --config pyproject.toml
+uv run fastapi-canon check structure --config pyproject.toml --require-complete
 uv run pytest
 ```
 
@@ -23,7 +24,8 @@ deviations in `smelt.yml`. After an upgrade of Smelt, run
 `uv run smelt policy sync`. `.smelt/ruff.toml` holds the project's own Ruff settings.
 
 Install the pre-commit hooks with `uv run pre-commit install`. They run Ruff on
-staged files and Smelt on staged changes. `uv run smelt explain RULE` describes a finding.
+staged files, Smelt on staged changes and the Canon structure check.
+`uv run smelt explain RULE` describes a finding.
 
 Code carries no comments, and only protocols and abstract classes have
 docstrings. Record a reason that a name cannot express in the
