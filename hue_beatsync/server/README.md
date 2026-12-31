@@ -138,6 +138,8 @@ lands the values in the container's environment - hueify reads environment
 variables before any `.env` file, so nothing needs to be mounted or copied into
 the image (`.env` is in `.dockerignore`).
 
+Logs mask both keys. Restart the server after changing them.
+
 ### Audio in the container
 
 The image ships PortAudio, but a container has no sound hardware of its own.

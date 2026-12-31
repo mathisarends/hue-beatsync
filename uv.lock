@@ -403,6 +403,9 @@ server = [
     { name = "uvicorn" },
     { name = "websockets" },
 ]
+settings = [
+    { name = "pydantic-settings" },
+]
 
 [[package]]
 name = "filelock"
@@ -577,7 +580,7 @@ source = { editable = "." }
 dependencies = [
     { name = "dishka" },
     { name = "fastapi" },
-    { name = "fastapi-canon", extra = ["server"] },
+    { name = "fastapi-canon", extra = ["server", "settings"] },
     { name = "hueify", extra = ["entertainment"] },
     { name = "numpy" },
     { name = "pyyaml" },
@@ -610,7 +613,7 @@ dev = [
 requires-dist = [
     { name = "dishka", specifier = ">=1.4.0" },
     { name = "fastapi", specifier = ">=0.124.0" },
-    { name = "fastapi-canon", extras = ["server"], specifier = "~=0.55.0" },
+    { name = "fastapi-canon", extras = ["server", "settings"], specifier = "~=0.55.0" },
     { name = "hueify", extras = ["entertainment"], specifier = ">=0.13.0" },
     { name = "matplotlib", marker = "extra == 'lab'", specifier = ">=3.10" },
     { name = "numpy", specifier = ">=2.5.1" },
