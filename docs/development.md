@@ -22,8 +22,9 @@ uv run fastapi-canon settings export hue_beatsync.server.main:composition --outp
 ```
 
 The [project settings](../smelt.yml) extend Smelt's House Style for code, tests
-and Markdown. They also check import boundaries. Local checks, CI and hooks use the
-locked Smelt and Ruff versions.
+and Markdown. They check two import boundaries: modules form no cycles, and the
+library, command and server load without the optional extras. Local checks, CI
+and hooks use the locked Smelt and Ruff versions.
 
 `.smelt/style.yml` is a copy of the House Style. Do not edit it: put deviations in
 `smelt.yml`. After an upgrade of Smelt, run `uv run smelt style sync` and

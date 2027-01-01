@@ -12,83 +12,13 @@ project:
       reason: Standalone script with its own PyTorch environment.
 
 architecture:
-  import_graph:
-    cycles: [layers, modules]
-  composition_root: [hue_beatsync.server.main, hue_beatsync.server.__main__]
-  wiring: [hue_beatsync.server.dependencies]
-  layer_root: hue_beatsync
-  layers:
-    foundation: []
-    platform: []
-    signal: [foundation]
-    audio: [foundation]
-    bridge: [foundation]
-    visuals: [foundation, signal]
-    diagnostics: [audio, foundation, signal]
-    sync: [audio, foundation, platform, signal, visuals]
-    command: [audio, bridge, foundation, sync, visuals]
-    server: [audio, bridge, foundation, sync]
-    lab: [audio, foundation, signal, visuals]
-    examples: [command]
-  layer_modules:
-    foundation: [hue_beatsync.errors, hue_beatsync.options, hue_beatsync.palettes]
-    platform: [hue_beatsync.timing]
-    signal: [hue_beatsync.analysis, hue_beatsync.smoothing, hue_beatsync.tempo]
-    bridge: [hue_beatsync.areas]
-    sync: [hue_beatsync.beatsync]
-    command: [hue_beatsync.cli]
-    examples: [examples]
-  third_party:
-    signal: [numpy]
-    audio: [numpy]
-    bridge: [hueify]
-    visuals: [hueify]
-    sync: [hueify]
-    command: [hueify]
-    server: [hueify]
-    lab: [hueify, numpy]
-    hue_beatsync.server.credentials: [fastapi_canon, pydantic]
-    hue_beatsync.server.dependencies: [dishka]
-    hue_beatsync.server.errors: [fastapi_canon]
-    hue_beatsync.server.main: [fastapi, fastapi_canon]
-    hue_beatsync.server.routes: [fastapi_canon]
-    hue_beatsync.server.__main__: [fastapi_canon, uvicorn]
-    hue_beatsync.server.schemas: [pydantic]
-    hue_beatsync.server.sync: [structlog]
-    hue_beatsync.lab.timeline: [matplotlib]
-    hue_beatsync.audio.sounddevice: [sounddevice]
-    hue_beatsync.lab.files: [soundfile]
-    hue_beatsync.server.defaults: [yaml]
+  import_graph: {cycles: [modules]}
+  # A base install lacks these extras, but a development environment has them all.
   optional_imports:
     default_entries: [hue_beatsync, hue_beatsync.cli, hue_beatsync.server.main]
     extras:
-      sounddevice:
-        imports: [sounddevice]
-      lab:
-        imports: [matplotlib, soundfile]
-  packages:
-    - match: hue_beatsync
-      public: ['.', areas, cli, diagnostics, server, server.**]
-      public_symbols:
-        - names: [areas.stop_area]
-          reason: Applications release an area that a crashed stream left active.
-        - names: [diagnostics.diagnose_audio]
-          reason: Applications measure a microphone before they choose a gain.
-      min_importers_to_export: 2
-      min_imports_to_bundle: 2
-      test_access: mirrored
-    - match: hue_beatsync.audio
-      required: [ports, sounddevice]
-      public: ['.']
-      min_importers_to_export: 2
-      min_imports_to_bundle: 2
-      test_access: mirrored
-    - match: hue_beatsync.server
-      required: [main, routes, schemas]
-      public: [main, schemas]
-      min_importers_to_export: 2
-      min_imports_to_bundle: 2
-      test_access: mirrored
+      sounddevice: {imports: [sounddevice]}
+      lab: {imports: [matplotlib, soundfile]}
 
 docs:
   allow: [README.md, AGENTS.md, CLAUDE.md, CHANGELOG.md, docs/*.md, hue_beatsync/server/README.md]

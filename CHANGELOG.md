@@ -157,6 +157,8 @@ Unpacking and indexing still work.
 - Development checks use Smelt 0.43.0 with its House Style and Ruff, locked as
   development dependencies. The style is checked in as `.smelt/style.yml`, the
   Ruff settings as `.smelt/ruff.toml`. `docs/development.md` lists the commands.
+- Import checks cover module cycles and the optional extras. Smelt no longer
+  enforces layers, allowed libraries per module or package entry points.
 - Smelt also checks the Markdown files: each guide needs a word budget in `smelt.yml`.
 - Smelt reports sibling modules that share a filename prefix and module names with
   more than three underscore-separated parts.
