@@ -1,11 +1,11 @@
-version: 5
-extends: [.smelt/base.yml]
-extensions:
-  - package:smelt-cli/dishka
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.43.0/docs/schema/smelt.schema.json
+version: 6
+extends: [.smelt/style.yml]
+extensions: [package:smelt-cli/dishka]
 
 project:
   root_packages: [hue_beatsync, examples]
-  source_roots: ['.']
+  source_roots: [.]
   test_roots: [tests]
   exclude:
     - path: scripts/reference_beats.py
@@ -90,25 +90,13 @@ architecture:
       min_imports_to_bundle: 2
       test_access: mirrored
 
-style:
-  # FastAPI publishes these docstrings in the OpenAPI schema.
-  docstring_readers: [pydantic.BaseModel]
-  errors: {base: hue_beatsync.errors.BeatSyncError}
-  file_naming: {compose_basename: compose}
-  forbidden_names: {extend: [manager, managers]}
-
 docs:
+  allow: [README.md, AGENTS.md, CLAUDE.md, CHANGELOG.md, docs/*.md, hue_beatsync/server/README.md]
   markdown: [README.md, docs/*.md, hue_beatsync/**/*.md]
-  allow:
-    extend:
-      - docs/design.md
-      - docs/development.md
-      - docs/lab.md
-      - docs/python.md
-      - docs/setup.md
-      - docs/tuning.md
-      - hue_beatsync/server/README.md
   prose_budgets:
+    "**/README.md": 400
+    "**/AGENTS.md": 150
+    "**/CLAUDE.md": 150
     docs/design.md: 1600
     docs/development.md: 400
     docs/lab.md: 450
@@ -118,18 +106,26 @@ docs:
 
 tests:
   layout: mirror
-  forbidden_mock_paths:
-    - tests/test_analysis.py
-    - tests/test_smoothing.py
-    - tests/test_tempo.py
+  # The signal code is pure, so its tests need no mocks.
+  forbidden_mock_paths: [tests/test_analysis.py, tests/test_smoothing.py, tests/test_tempo.py]
 
 rules:
+  api/misplaced-dunder-all: on
+  architecture/import-cycle: on
+  complexity/inline-constructor-receiver: on
   dishka/redundant-provider: on
   docs/excess-instruction-words: {max: 180}
   docs/missing-document-budget: on
-  layout/forbidden-nested-class: on
+  layout/file-name-convention: {compose_basename: compose}
+  # FastAPI publishes these docstrings in the OpenAPI schema.
+  layout/forbidden-docstring: {readers: [pydantic.BaseModel]}
+  layout/module-name-convention: {forbidden_names: {extend: [manager, managers]}}
+  modeling/duplicate-str-enum: on
+  modeling/prefer-domain-exception: {base: hue_beatsync.errors.BeatSyncError}
+  typing/prefer-type-statement: on
+  visibility/foreign-private-access: on
 
 ignore:
   - rule: tests/misplaced-test
     paths: [tests/test_public_api.py]
-    reason: Exercises the package facade across several implementation modules.
+    reason: Exercises the package facade, which has no mirrored test path.

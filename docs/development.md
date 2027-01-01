@@ -2,7 +2,7 @@
 
 ```powershell
 uv sync --dev --all-extras
-uv run smelt policy check --active
+uv run smelt style sync --check --active
 uv run ruff check --no-fix --no-fix-only
 uv run ruff format --check
 uv run smelt check
@@ -21,13 +21,14 @@ delete it and create it again:
 uv run fastapi-canon settings export hue_beatsync.server.main:composition --output .env.example
 ```
 
-The [project settings](../smelt.yml) extend the shared Smelt Policy and check
-import boundaries, package conventions, code style, and test quality. Local
-checks, CI and hooks use the locked Smelt and Ruff versions.
+The [project settings](../smelt.yml) extend Smelt's House Style for code, tests
+and Markdown. They also check import boundaries. Local checks, CI and hooks use the
+locked Smelt and Ruff versions.
 
-`.smelt/base.yml` is a copy of the shared Smelt Policy. Do not edit it: put
-deviations in `smelt.yml`. After an upgrade of Smelt, run
-`uv run smelt policy sync`. `.smelt/ruff.toml` holds the project's own Ruff settings.
+`.smelt/style.yml` is a copy of the House Style. Do not edit it: put deviations in
+`smelt.yml`. After an upgrade of Smelt, run `uv run smelt style sync` and
+`uv run smelt extensions sync`. `.smelt/ruff.toml` holds the project's own Ruff
+settings.
 
 Install the pre-commit hooks with `uv run pre-commit install`. They run Ruff on
 staged files, Smelt on staged changes and the Canon structure and error checks.
