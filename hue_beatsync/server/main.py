@@ -2,7 +2,6 @@ from fastapi import FastAPI
 from fastapi_canon import Application, ErrorOptions, Feature
 from fastapi_canon.integrations.logging import Logging, Redaction
 
-from .credentials import mask_hue_secrets
 from .dependencies import ManagerProvider
 from .routes import router
 
@@ -10,7 +9,6 @@ feature = Feature(
     name="beatsync",
     routers=[router],
     providers=[ManagerProvider],
-    lifespan=mask_hue_secrets,
 )
 
 composition = Application(

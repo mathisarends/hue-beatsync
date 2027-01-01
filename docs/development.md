@@ -6,14 +6,20 @@ uv run smelt policy check --active
 uv run ruff check --no-fix --no-fix-only
 uv run ruff format --check
 uv run smelt check
-uv run fastapi-canon check composition --config pyproject.toml
-uv run fastapi-canon check errors --config pyproject.toml
-uv run fastapi-canon check structure --config pyproject.toml --require-complete
+uv run fastapi-canon check
 uv run pytest
 ```
 
 CI runs the same checks. Canon checks that every router and feature in
-`hue_beatsync.server` is installed.
+`hue_beatsync.server` is installed, that each route declares the errors it can
+raise, and that the server follows Canon's conventions.
+
+`.env.example` is generated from `HueSettings`. After changing those settings,
+delete it and create it again:
+
+```powershell
+uv run fastapi-canon settings export hue_beatsync.server.main:composition --output .env.example
+```
 
 The [project settings](../smelt.yml) extend the shared Smelt Policy and check
 import boundaries, package conventions, code style, and test quality. Local
@@ -24,7 +30,7 @@ deviations in `smelt.yml`. After an upgrade of Smelt, run
 `uv run smelt policy sync`. `.smelt/ruff.toml` holds the project's own Ruff settings.
 
 Install the pre-commit hooks with `uv run pre-commit install`. They run Ruff on
-staged files, Smelt on staged changes and the Canon structure check.
+staged files, Smelt on staged changes and the Canon structure and error checks.
 `uv run smelt explain RULE` describes a finding.
 
 Code carries no comments, and only protocols and abstract classes have

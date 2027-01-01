@@ -2,8 +2,10 @@ from pathlib import Path
 
 import pytest
 import structlog
+from fastapi_canon import cli
 from fastapi_canon.testing import running
 
+from hue_beatsync.server.credentials import HueSettings
 from hue_beatsync.server.main import composition
 
 logger = structlog.get_logger(__name__)
@@ -61,8 +63,23 @@ async def test_server_starts_without_credentials(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("HUE_BRIDGE_IP", raising=False)
     monkeypatch.delenv("HUE_APP_KEY", raising=False)
     monkeypatch.delenv("HUE_CLIENT_KEY", raising=False)
 
     async with running(composition.build()) as services:
-        assert services is not None
+        settings = await services.get(HueSettings)
+
+    assert settings.model_dump() == {
+        "hue_bridge_ip": None,
+        "hue_app_key": None,
+        "hue_client_key": None,
+    }
+
+
+def test_env_example_matches_the_settings(capsys: pytest.CaptureFixture[str]) -> None:
+    status = cli.main(["settings", "export", "hue_beatsync.server.main:composition"])
+
+    template = Path(".env.example").read_text(encoding="utf-8")
+    assert status == 0
+    assert capsys.readouterr().out == template
