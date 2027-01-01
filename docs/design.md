@@ -15,7 +15,8 @@ Why the code does what it does, for anyone who tunes its constants.
 - `latency` estimates the seconds between a sound and the arrival of its block.
   `dropouts` counts input overflows, a sign that the analysis is too slow.
 - PortAudio cannot propagate an error out of its callback. The capture stores it
-  in `failure`, and `BeatSync.run()` polls for it and raises it.
+  in `failure`, and `BeatSync.run()` polls for it, raising
+  `AudioInputError`.
 
 ## Analysis
 

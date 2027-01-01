@@ -78,9 +78,3 @@ fail-on = "note"
 select = ["ALL"]
 roots = ["."]
 fail-on = "warning"
-
-[[tool.fastapi-canon.checks.errors.reviewed]]
-operations = ["hue_beatsync.server.routes.start"]
-errors = ["hue_beatsync.errors.InvalidSettingError", "hue_beatsync.errors.SyncStateError"]
-through = "hue_beatsync.beatsync.BeatSync.run"
-reason = "BeatSyncManager schedules run() in a separate task. Its cleanup task catches and logs playback failures after the start request returns."

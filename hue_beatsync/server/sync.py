@@ -72,7 +72,7 @@ class BeatSyncManager(SyncManager):
                 raise SyncAlreadyRunning(f"already streaming to {self.area!r}")
             beatsync = await _open(settings.area, settings)
             self._area = beatsync.area_name
-            self._stream = asyncio.create_task(beatsync.run())
+            self._stream = asyncio.create_task(self._play(beatsync))
             self._task = asyncio.create_task(self._finish(beatsync, self._stream))
             self._task.add_done_callback(_observe_cleanup)
 
@@ -84,13 +84,17 @@ class BeatSyncManager(SyncManager):
             playback.cancel()
             await asyncio.shield(cleanup)
 
+    async def _play(self, beatsync: BeatSync) -> None:
+        try:
+            await beatsync.run()
+        except Exception:
+            logger.exception("sync.stream_failed", area=self.area)
+
     async def _finish(self, beatsync: BeatSync, stream: asyncio.Task[None]) -> None:
         try:
             await stream
         except asyncio.CancelledError:
             pass
-        except Exception:
-            logger.exception("sync.stream_failed", area=self.area)
         finally:
             try:
                 await beatsync.__aexit__(None, None, None)
