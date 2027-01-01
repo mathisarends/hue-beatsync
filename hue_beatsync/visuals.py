@@ -270,11 +270,7 @@ class Sweep(Visual):
         self._waves = [wave for wave in moved if wave.position <= self._end]
 
 
-_VISUALS: dict[str, type[Visual]] = {
-    "spectrum": Spectrum,
-    "pulse": Pulse,
-    "sweep": Sweep,
-}
+_VISUAL_NAMES = ("spectrum", "pulse", "sweep")
 
 
 def create_visual(
@@ -284,18 +280,19 @@ def create_visual(
     *,
     options: VisualOptions = _DEFAULT_OPTIONS,
 ) -> Visual:
-    try:
-        visual_type = _VISUALS[name]
-    except KeyError as error:
-        choices = ", ".join(visual_names())
-        raise InvalidSettingError(
-            f"unknown visual {name!r}; choose from {choices}"
-        ) from error
-    return visual_type(positions, analyzer, options)
+    match name:
+        case "spectrum":
+            return Spectrum(positions, analyzer, options)
+        case "pulse":
+            return Pulse(positions, analyzer, options)
+        case "sweep":
+            return Sweep(positions, analyzer, options)
+    choices = ", ".join(visual_names())
+    raise InvalidSettingError(f"unknown visual {name!r}; choose from {choices}")
 
 
 def visual_names() -> tuple[str, ...]:
-    return tuple(_VISUALS)
+    return _VISUAL_NAMES
 
 
 @dataclass(frozen=True, slots=True)

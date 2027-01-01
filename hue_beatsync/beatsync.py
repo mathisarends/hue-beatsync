@@ -5,7 +5,7 @@ from typing import Self
 from uuid import UUID
 
 from hueify import Hue
-from hueify.entertainment import EntertainmentStream
+from hueify.entertainment import EntertainmentArea, EntertainmentStream
 
 from .analysis import SpectralAnalyzer, band_edges
 from .audio import (
@@ -13,7 +13,12 @@ from .audio import (
     SoundDeviceCapture,
     resolve_device,
 )
-from .errors import AreaBusyError, InvalidSettingError, SyncStateError
+from .errors import (
+    AreaBusyError,
+    AudioInputError,
+    InvalidSettingError,
+    SyncStateError,
+)
 from .options import AnalysisOptions, VisualOptions
 from .timing import fine_timer
 from .visuals import Visual, channel_positions, create_visual
@@ -67,12 +72,7 @@ class BeatSync:
         try:
             stack.enter_context(fine_timer())
             hue = await stack.enter_async_context(Hue())
-            try:
-                area_id = UUID(self.area_name)
-            except ValueError:
-                area = await hue.entertainment.by_name(self.area_name)
-            else:
-                area = hue.entertainment.by_id(area_id)
+            area = await _find_area(hue, self.area_name)
             configuration = await area.read()
             if configuration.is_streaming:
                 raise AreaBusyError(
@@ -115,7 +115,7 @@ class BeatSync:
             raise SyncStateError("use 'async with BeatSync(...)' before calling run()")
 
         self._running = True
-        deadline = asyncio.timeout(seconds)
+        deadline: asyncio.Timeout = asyncio.timeout(seconds)
         try:
             try:
                 async with deadline:
@@ -139,7 +139,9 @@ class BeatSync:
             for task in done:
                 failure = task.result()
                 if failure is not None:
-                    raise failure
+                    raise AudioInputError(
+                        f"Audio capture failed: {failure}"
+                    ) from failure
         finally:
             for task in tasks:
                 if not task.done():
@@ -150,6 +152,14 @@ class BeatSync:
         while self.capture.failure is None:  # noqa: ASYNC110 -- set by audio thread
             await asyncio.sleep(_FAILURE_POLL_INTERVAL_SECONDS)
         return self.capture.failure
+
+
+async def _find_area(hue: Hue, wanted: str) -> EntertainmentArea:
+    try:
+        area_id = UUID(wanted)
+    except ValueError:
+        return await hue.entertainment.by_name(wanted)
+    return hue.entertainment.by_id(area_id)
 
 
 def _validate_area_name(area_name: str) -> None:

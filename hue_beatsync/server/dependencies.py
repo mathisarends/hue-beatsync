@@ -4,6 +4,7 @@ from pathlib import Path
 
 from dishka import Provider, Scope, provide
 
+from .credentials import HueSettings
 from .defaults import DefaultsStore, YmlDefaultsStore
 from .discovery import Discovery, HueDiscovery
 from .sync import BeatSyncManager, SyncManager, SyncNotRunning
@@ -12,6 +13,10 @@ from .sync import BeatSyncManager, SyncManager, SyncNotRunning
 class ManagerProvider(Provider):
     scope = Scope.APP
     discovery = provide(HueDiscovery, provides=Discovery)
+
+    @provide
+    def hue_settings(self) -> HueSettings:
+        return HueSettings()
 
     @provide
     async def sync_manager(self) -> AsyncIterable[SyncManager]:

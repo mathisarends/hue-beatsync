@@ -5,7 +5,8 @@
 hue-beatsync reads `HUE_BRIDGE_IP`, `HUE_APP_KEY` and `HUE_CLIENT_KEY` from
 `.env` in the directory you run it in. If you still need credentials, run
 `uvx --from "hueify[cli]" hueify setup` and press the bridge's link button when
-prompted. Copy `.env.example` to `.env` and fill in the values setup returns.
+prompted. Copy `.env.example` to `.env`, uncomment the variables and fill in the
+values setup returns.
 Existing credentials can go directly into `.env`.
 
 ## Areas and audio inputs

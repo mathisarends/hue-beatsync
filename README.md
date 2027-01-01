@@ -18,8 +18,8 @@ cd hue-beatsync
 uvx --from "hueify[cli]" hueify setup      # press the bridge's link button
 ```
 
-Copy `.env.example` to `.env` and fill in the values setup printed. Then pick
-your area and start the show:
+Copy `.env.example` to `.env`, uncomment the variables and fill in the values
+setup printed. Then pick your area and start the show:
 
 ```powershell
 uv run --extra sounddevice hue-beatsync --list-areas

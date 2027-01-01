@@ -8,6 +8,7 @@ from hueify.entertainment import Frame
 from hue_beatsync import (
     AreaBusyError,
     AudioDevice,
+    AudioInputError,
     BeatSync,
     InvalidSettingError,
     SyncStateError,
@@ -156,10 +157,11 @@ async def test_run_propagates_capture_callback_failure(monkeypatch, device, area
     failure = ValueError("analysis failed")
     sync.capture = Capture(failure)
 
-    with pytest.raises(ValueError, match="analysis failed"):
+    with pytest.raises(AudioInputError, match="analysis failed") as raised:
         async with sync:
             await sync.run()
 
+    assert raised.value.__cause__ is failure
     assert area.stream_instance.open is False
 
 

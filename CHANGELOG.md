@@ -87,6 +87,7 @@ Errors share the base class `BeatSyncError` and no longer derive from
 | --- | --- | --- |
 | `ValueError` | `InvalidSettingError` | a setting or argument is rejected |
 | `RuntimeError` | `AudioInputError` | no input matches or the `sounddevice` extra is missing |
+| the original exception | `AudioInputError` with the original as `__cause__` | processing captured audio fails while `BeatSync.run()` is active |
 | `RuntimeError` | `AreaBusyError` | the area is already streaming |
 | `RuntimeError` | `SyncStateError` | a `BeatSync` is opened or run twice, or run before it is open |
 | `AreaNotFoundError(ValueError)` | `AreaNotFoundError(BeatSyncError)` | `stop_area` finds no match |
