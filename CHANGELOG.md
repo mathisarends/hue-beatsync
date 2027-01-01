@@ -154,13 +154,14 @@ Unpacking and indexing still work.
   command line and the format of `beatsync.yml` are unchanged.
 - The server writes all logs to stderr, including the requests that used to go to
   stdout. Startup and shutdown appear as `service.started` and `service.stopped`.
-- Development checks use Smelt 0.42.0 with the shared Smelt Policy and Ruff, locked
-  as development dependencies. The policy is checked in as `.smelt/base.yml`, the
+- Development checks use Smelt 0.43.0 with its House Style and Ruff, locked as
+  development dependencies. The style is checked in as `.smelt/style.yml`, the
   Ruff settings as `.smelt/ruff.toml`. `docs/development.md` lists the commands.
-- Smelt also checks the Markdown files: each guide needs an entry in `docs.allow` and
-  a word budget in `smelt.yml`.
+- Import checks cover module cycles and the optional extras. Smelt no longer
+  enforces layers, allowed libraries per module or package entry points.
+- Smelt also checks the Markdown files: each guide needs a word budget in `smelt.yml`.
 - Smelt reports sibling modules that share a filename prefix and module names with
-  more than two underscore-separated parts.
+  more than three underscore-separated parts.
 - Smelt reports string enums with identical members, boolean parameters that
   exclude each other, repeated inline `Annotated` parameters and mutable
   collections on frozen Pydantic models.

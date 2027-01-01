@@ -23,6 +23,7 @@ class AudioDiagnostic:
     levels: tuple[float, ...]
 
 
+# smelt: ignore[visibility/prefer-private-symbol] -- Library API, see docs/python.md.
 async def diagnose_audio(
     device: int | str | AudioDevice | None = None,
     *,

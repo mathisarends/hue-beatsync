@@ -36,6 +36,7 @@ async def list_areas() -> list[EntertainmentArea]:
     )
 
 
+# smelt: ignore[visibility/prefer-private-symbol] -- Library API, see docs/python.md.
 async def stop_area(wanted: str) -> EntertainmentArea:
     if not wanted.strip():
         raise InvalidSettingError("area must not be empty")
