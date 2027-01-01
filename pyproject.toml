@@ -73,8 +73,13 @@ require-complete = true
 [tool.fastapi-canon.checks.errors]
 roots = ["."]
 fail-on = "note"
+require-complete = true
 
 [tool.fastapi-canon.checks.structure]
 select = ["ALL"]
 roots = ["."]
-fail-on = "warning"
+fail-on = "note"
+require-complete = true
+
+[tool.fastapi-canon.checks.structure.layout]
+presentation = "server"

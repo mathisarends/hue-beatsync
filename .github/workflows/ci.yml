@@ -68,13 +68,13 @@ jobs:
         run: uv run --frozen smelt check --format github
 
       - name: Check server composition
-        run: uv run --frozen fastapi-canon check composition --config pyproject.toml
+        run: uv run --frozen fastapi-canon check composition
 
       - name: Check HTTP error contracts
-        run: uv run --frozen fastapi-canon check errors --config pyproject.toml
+        run: uv run --frozen fastapi-canon check errors
 
       - name: Check server structure
-        run: uv run --frozen fastapi-canon check structure --config pyproject.toml --require-complete
+        run: uv run --frozen fastapi-canon check structure
 
   windows-wheel:
     runs-on: windows-latest

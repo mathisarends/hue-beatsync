@@ -1,14 +1,8 @@
 from fastapi_canon import Inject, Router
 
+from . import errors
 from .defaults import DefaultsStore
 from .discovery import Discovery
-from .errors import (
-    area_required,
-    discovery_unavailable,
-    sync_already_running,
-    sync_not_running,
-    sync_start_failed,
-)
 from .schemas import (
     VALIDATION_RESPONSE,
     AreaInfo,
@@ -27,7 +21,7 @@ def _status(manager: SyncManager) -> StatusResponse:
 
 @router.get(
     "/devices",
-    raises=[discovery_unavailable],
+    raises=[errors.discovery_unavailable],
     description="The audio inputs that can be passed as `device`.",
 )
 async def list_devices(discovery: Inject[Discovery]) -> list[AudioDeviceInfo]:
@@ -36,7 +30,7 @@ async def list_devices(discovery: Inject[Discovery]) -> list[AudioDeviceInfo]:
 
 @router.get(
     "/areas",
-    raises=[discovery_unavailable],
+    raises=[errors.discovery_unavailable],
     description="The Hue entertainment areas that can be passed as `area`.",
 )
 async def list_areas(discovery: Inject[Discovery]) -> list[AreaInfo]:
@@ -51,7 +45,11 @@ async def status(manager: Inject[SyncManager]) -> StatusResponse:
 @router.post(
     "/start",
     operation_id="start_sync",
-    raises=[area_required, sync_already_running, sync_start_failed],
+    raises=[
+        errors.area_required,
+        errors.sync_already_running,
+        errors.sync_start_failed,
+    ],
     openapi_extra=VALIDATION_RESPONSE,
 )
 async def start(
@@ -63,7 +61,7 @@ async def start(
     return _status(manager)
 
 
-@router.post("/stop", operation_id="stop_sync", raises=[sync_not_running])
+@router.post("/stop", operation_id="stop_sync", raises=[errors.sync_not_running])
 async def stop(manager: Inject[SyncManager]) -> StatusResponse:
     await manager.stop()
     return _status(manager)
