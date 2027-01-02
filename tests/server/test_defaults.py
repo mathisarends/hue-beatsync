@@ -57,6 +57,21 @@ def test_request_values_override_configured_defaults_by_group(tmp_path) -> None:
     assert resolved.visual.intensity == 0
 
 
+def test_unknown_keys_in_a_saved_file_are_ignored(tmp_path) -> None:
+    path = tmp_path / "defaults.yml"
+    path.write_text(
+        yaml.safe_dump(
+            {"area": "Living Room", "theme": "dark", "visual": {"rate": 30, "fps": 60}}
+        )
+    )
+
+    store = YmlDefaultsStore(path)
+
+    assert store.current == SyncSettings(
+        area="Living Room", visual=VisualSettings(rate=30)
+    )
+
+
 def test_update_preserves_unspecified_values_and_persists_result(tmp_path) -> None:
     path = tmp_path / "config" / "defaults.yml"
     store = YmlDefaultsStore(path)

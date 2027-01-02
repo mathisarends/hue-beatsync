@@ -83,7 +83,8 @@ A failed request returns problem details. Branch on `code`. `detail` has the rea
 | 422 | `area_required` | `POST /start` |
 | 503 | `discovery_unavailable` | `GET /areas`, `GET /devices` |
 
-Invalid settings also return `422`, with FastAPI's list of errors under `detail`.
+Invalid values and unknown fields also return `422`, with FastAPI's list of errors
+under `detail`. Unknown keys in `beatsync.yml` are ignored.
 
 ## Docker
 

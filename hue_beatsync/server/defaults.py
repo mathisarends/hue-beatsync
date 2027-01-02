@@ -47,7 +47,7 @@ class YmlDefaultsStore(DefaultsStore):
         if not self._path.exists():
             return SyncSettings()
         data = yaml.safe_load(self._path.read_text(encoding="utf-8")) or {}
-        return SyncSettings.model_validate(data)
+        return SyncSettings.model_validate(data, extra="ignore")
 
     def _save(self, defaults: SyncSettings) -> None:
         path = self._path

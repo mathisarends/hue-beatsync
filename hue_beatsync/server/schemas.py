@@ -1,7 +1,11 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class AudioSettings(BaseModel):
+class RequestModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class AudioSettings(RequestModel):
     """Where the sound comes from and how it is picked up."""
 
     device: int | str | None = None
@@ -9,7 +13,7 @@ class AudioSettings(BaseModel):
     gain: float | None = None
 
 
-class AnalysisSettings(BaseModel):
+class AnalysisSettings(RequestModel):
     """How the signal is turned into loudness per frequency band."""
 
     sensitivity: float | None = None
@@ -18,7 +22,7 @@ class AnalysisSettings(BaseModel):
     max_frequency: float | None = None
 
 
-class VisualSettings(BaseModel):
+class VisualSettings(RequestModel):
     """How the analysis is painted onto the lights."""
 
     mode: str | None = None
@@ -29,7 +33,7 @@ class VisualSettings(BaseModel):
     intensity: float | None = Field(default=None, ge=0, le=100)
 
 
-class SyncSettings(BaseModel):
+class SyncSettings(RequestModel):
     """BeatSync stream settings. Any field left unset falls back to a
     configured default (see /defaults), and then to the built-in default."""
 
