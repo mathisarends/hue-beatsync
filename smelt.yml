@@ -1,7 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.43.0/docs/schema/smelt.schema.json
 version: 6
 extends: [.smelt/style.yml]
-extensions: [package:smelt-cli/dishka]
 
 project:
   root_packages: [hue_beatsync, examples]
@@ -43,7 +42,6 @@ rules:
   api/misplaced-dunder-all: on
   architecture/import-cycle: on
   complexity/inline-constructor-receiver: on
-  dishka/redundant-provider: on
   docs/excess-instruction-words: {max: 180}
   docs/missing-document-budget: on
   layout/file-name-convention: {compose_basename: compose}
