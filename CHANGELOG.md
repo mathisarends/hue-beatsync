@@ -27,6 +27,18 @@ the new `code` instead of the text:
 }
 ```
 
+`POST /start` and `PUT /defaults` reject unknown fields with `422`. They used to
+ignore them, so a typo had no effect. Correct or remove such fields. Unknown keys in
+`beatsync.yml` are still ignored.
+
+```python
+# before: 200, and the brightness stayed the same
+{"visual": {"brightnes": 20}}
+
+# after: 422 for "brightnes", so send
+{"visual": {"brightness": 20}}
+```
+
 Settings that fail validation still return FastAPI's `application/json` body with a
 list under `detail`. In the OpenAPI schema, one problem schema per code replaces
 `ErrorDetail`, so regenerate generated clients.
@@ -150,8 +162,9 @@ Unpacking and indexing still work.
   to make the lights brighter and more saturated. They now settle around 60 % of
   `brightness` instead of 100 %, so raise `brightness` if you run a low intensity
   in a bright room. At 100, the default, nothing changes.
-- Apart from the new `lead` and `palette` and the error format, the HTTP API, the
-  command line and the format of `beatsync.yml` are unchanged.
+- Apart from the new `lead` and `palette`, the error format and the rejected unknown
+  fields, the HTTP API, the command line and the format of `beatsync.yml` are
+  unchanged.
 - The server writes all logs to stderr, including the requests that used to go to
   stdout. Startup and shutdown appear as `service.started` and `service.stopped`.
 - Development checks use Smelt 0.43.0 with its House Style and Ruff, locked as

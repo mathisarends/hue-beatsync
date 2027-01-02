@@ -1,8 +1,13 @@
 from fastapi_canon.integrations.settings import Settings
 from pydantic import Field, SecretStr
+from pydantic_settings import SettingsConfigDict
 
 
-class HueSettings(Settings, env_file=".env", env_file_encoding="utf-8", extra="ignore"):
+class HueSettings(Settings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
     hue_bridge_ip: str | None = Field(
         default=None,
         description="IP address of the Hue bridge, needed to list areas and stream",

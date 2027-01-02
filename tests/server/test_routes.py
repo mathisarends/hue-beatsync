@@ -198,6 +198,31 @@ def test_invalid_settings_keep_fastapi_validation_details(
     assert api.defaults.current == SyncSettings(area="Living Room")
 
 
+@pytest.mark.parametrize(("method", "path"), [("POST", "/start"), ("PUT", "/defaults")])
+@pytest.mark.parametrize(
+    ("body", "location"),
+    [
+        pytest.param({"aera": "Office"}, ["body", "aera"], id="top-level"),
+        pytest.param({"audio": {"volume": 2}}, ["body", "audio", "volume"], id="audio"),
+        pytest.param(
+            {"analysis": {"gama": 2}}, ["body", "analysis", "gama"], id="analysis"
+        ),
+        pytest.param({"visual": {"rat": 20}}, ["body", "visual", "rat"], id="visual"),
+    ],
+)
+def test_unknown_settings_are_rejected(
+    api: Api, method: str, path: str, body: dict[str, object], location: list[str]
+) -> None:
+    response = api.client.request(method, path, json=body)
+
+    assert response.status_code == 422
+    assert [(issue["type"], issue["loc"]) for issue in response.json()["detail"]] == [
+        ("extra_forbidden", location)
+    ]
+    assert api.manager.settings is None
+    assert api.defaults.current == SyncSettings(area="Living Room")
+
+
 @pytest.mark.parametrize(
     ("error", "code"),
     [

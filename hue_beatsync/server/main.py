@@ -12,7 +12,7 @@ feature = Feature(
 )
 
 composition = Application(
-    "hue-beatsync",
+    name="hue-beatsync",
     features=[feature],
     errors=ErrorOptions(
         include_validation_errors=False,

@@ -7,6 +7,7 @@ uv run ruff check --no-fix --no-fix-only
 uv run ruff format --check
 uv run smelt check
 uv run fastapi-canon check
+uv run fastapi-canon settings export --check --diff
 uv run pytest
 ```
 
@@ -14,12 +15,8 @@ CI runs the same checks. Canon checks that every router and feature in
 `hue_beatsync.server` is installed, that each route declares the errors it can
 raise, and that the server follows Canon's conventions.
 
-`.env.example` is generated from `HueSettings`. After changing those settings,
-delete it and create it again:
-
-```powershell
-uv run fastapi-canon settings export hue_beatsync.server.main:composition --output .env.example
-```
+`.env.example` is generated from `HueSettings`. After changing those settings, run
+`uv run fastapi-canon settings export`.
 
 The [project settings](../smelt.yml) extend Smelt's House Style for code, tests
 and Markdown. They check two import boundaries: modules form no cycles, and the
@@ -27,9 +24,8 @@ library, command and server load without the optional extras. Local checks, CI
 and hooks use the locked Smelt and Ruff versions.
 
 `.smelt/style.yml` is a copy of the House Style. Do not edit it: put deviations in
-`smelt.yml`. After an upgrade of Smelt, run `uv run smelt style sync` and
-`uv run smelt extensions sync`. `.smelt/ruff.toml` holds the project's own Ruff
-settings.
+`smelt.yml`. After an upgrade of Smelt, run `uv run smelt style sync`.
+`.smelt/ruff.toml` holds the project's own Ruff settings.
 
 Install the pre-commit hooks with `uv run pre-commit install`. They run Ruff on
 staged files, Smelt on staged changes and the Canon structure and error checks.
