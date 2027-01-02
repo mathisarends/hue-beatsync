@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pytest
 import structlog
-from fastapi_canon import cli
 from fastapi_canon.testing import running
 
 from hue_beatsync.server.credentials import HueSettings
@@ -75,11 +74,3 @@ async def test_server_starts_without_credentials(
         "hue_app_key": None,
         "hue_client_key": None,
     }
-
-
-def test_env_example_matches_the_settings(capsys: pytest.CaptureFixture[str]) -> None:
-    status = cli.main(["settings", "export", "hue_beatsync.server.main:composition"])
-
-    template = Path(".env.example").read_text(encoding="utf-8")
-    assert status == 0
-    assert capsys.readouterr().out == template

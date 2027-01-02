@@ -67,14 +67,21 @@ jobs:
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: uv run --frozen smelt check --format github
 
-      - name: Check server composition
-        run: uv run --frozen fastapi-canon check composition
+      - name: Check server composition, error contracts and structure
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: uv run --frozen fastapi-canon check
 
-      - name: Check HTTP error contracts
-        run: uv run --frozen fastapi-canon check errors
+      - name: Check the settings template
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: uv run --frozen fastapi-canon settings export --check --diff
 
-      - name: Check server structure
-        run: uv run --frozen fastapi-canon check structure
+      - name: Resolve the settings
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        env:
+          HUE_BRIDGE_IP: 192.0.2.1
+          HUE_APP_KEY: dummy-app-key
+          HUE_CLIENT_KEY: dummy-client-key
+        run: uv run --frozen fastapi-canon settings check hue_beatsync.server.main:composition
 
   windows-wheel:
     runs-on: windows-latest
